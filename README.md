@@ -79,6 +79,6 @@ tools/
 
 ## Лицензия и атрибуция
 
-Оригинал — *The Rust Programming Language*, 3-е издание, © Rust Project Developers, распространяется одновременно по лицензиям [MIT](https://github.com/rust-lang/book/blob/main/LICENSE-MIT) и [Apache-2.0](https://github.com/rust-lang/book/blob/main/LICENSE-APACHE).
+Оригинал — *The Rust Programming Language*, 3-е издание, © Rust Project Developers, распространяется одновременно по лицензиям MIT и Apache-2.0 (тексты — в файлах `LICENSE-MIT` и `LICENSE-APACHE`).
 
 Перевод и адаптация текста распространяются на тех же условиях (MIT OR Apache-2.0). Книга не является официальным изданием Rust Project; ссылки на оригинал указаны в подвале каждой главы.
