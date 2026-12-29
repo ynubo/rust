@@ -533,6 +533,12 @@
   function initReadButton() {
     var btn = $("#mark-read");
     if (!btn) return;
+    // Открытая глава сразу считается прочитанной — нажимать кнопку каждый раз
+    // не нужно. Кнопка остаётся, чтобы снять отметку или поставить её вручную.
+    if (currentChapter && !readSet[currentChapter]) {
+      readSet[currentChapter] = true;
+      saveRead();
+    }
     btn.addEventListener("click", function () {
       if (readSet[currentChapter]) delete readSet[currentChapter]; else readSet[currentChapter] = true;
       saveRead();
