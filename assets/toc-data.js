@@ -83,43 +83,43 @@ window.BOOK_TOC = {
     {
       id: "07-modules", num: "7", title: "Пакеты, крейты и модули", short: "Пакеты и модули",
       desc: "Как устроены большие проекты: пакеты, крейты, модули, пути и use.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/07-modules.html",
       sections: [
-        { id: null, title: "7.1. Пакеты и крейты" },
-        { id: null, title: "7.2. Модули" },
-        { id: null, title: "7.3. Пути" },
-        { id: null, title: "7.4. Ключевое слово use" },
-        { id: null, title: "7.5. Модули в отдельных файлах" }
+        { id: "pakety-i-kreity", title: "7.1. Пакеты и крейты" },
+        { id: "moduli", title: "7.2. Модули" },
+        { id: "puti", title: "7.3. Пути" },
+        { id: "use", title: "7.4. Ключевое слово use" },
+        { id: "fajly", title: "7.5. Модули в отдельных файлах" }
       ]
     },
     {
       id: "08-collections", num: "8", title: "Коллекции", short: "Коллекции",
       desc: "Векторы, строки и хеш-таблицы — три главные коллекции стандартной библиотеки.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/08-collections.html",
       sections: [
-        { id: null, title: "8.1. Векторы" },
-        { id: null, title: "8.2. Строки" },
-        { id: null, title: "8.3. Хеш-таблицы" }
+        { id: "vektory", title: "8.1. Векторы" },
+        { id: "stroki", title: "8.2. Строки" },
+        { id: "hesh-tablicy", title: "8.3. Хеш-таблицы" }
       ]
     },
     {
       id: "09-errors", num: "9", title: "Обработка ошибок", short: "Ошибки",
       desc: "panic!, Result и осознанный выбор между «упасть» и «обработать».",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/09-errors.html",
       sections: [
-        { id: null, title: "9.1. panic!" },
-        { id: null, title: "9.2. Result" },
-        { id: null, title: "9.3. Когда panic!, а когда Result" }
+        { id: "panic", title: "9.1. panic!" },
+        { id: "result", title: "9.2. Result" },
+        { id: "kogda-panic", title: "9.3. Когда panic!, а когда Result" }
       ]
     },
     {
       id: "10-generics", num: "10", title: "Обобщённые типы, трейты и времена жизни", short: "Generics и трейты",
       desc: "Код, который работает с разными типами: обобщения, трейты и времена жизни.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/10-generics.html",
       sections: [
-        { id: null, title: "10.1. Обобщённые типы" },
-        { id: null, title: "10.2. Трейты" },
-        { id: null, title: "10.3. Времена жизни" }
+        { id: "obobshennye-tipy", title: "10.1. Обобщённые типы" },
+        { id: "trejty", title: "10.2. Трейты" },
+        { id: "vremena-zhizni", title: "10.3. Времена жизни" }
       ]
     },
     {
