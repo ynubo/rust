@@ -42,13 +42,71 @@
      Прочитанные главы
      ---------------------------------------------------------------------- */
   var readSet = {};
-  (LS.get("read", []) || []).forEach(function (id) { readSet[id] = true; });
+  var READ_NAME_PREFIX = "rb-ru-read:";
+
+  function readIds() {
+    return Object.keys(readSet).filter(function (id) { return readSet[id]; });
+  }
+  function mergeRead(ids) {
+    if (!Array.isArray(ids)) return;
+    ids.forEach(function (id) { if (typeof id === "string" && id) readSet[id] = true; });
+  }
+
+  // Откуда берём отметки «прочитано». Основной канал — localStorage.
+  // Запасные: параметр ?r= в адресе и window.name. Они нужны там, где браузер
+  // не делит localStorage между локальными файлами (file://): отметки тогда
+  // передаются вместе со ссылками при переходе по главам.
+  (function loadRead() {
+    try {
+      var params = new URLSearchParams(location.search);
+      if (params.has("r")) {
+        mergeRead((params.get("r") || "").split(",").filter(Boolean));
+        return;
+      }
+    } catch (e) {}
+    try {
+      if (window.name && window.name.indexOf(READ_NAME_PREFIX) === 0) {
+        mergeRead(JSON.parse(window.name.slice(READ_NAME_PREFIX.length)));
+        return;
+      }
+    } catch (e) {}
+    mergeRead(LS.get("read", []));
+  })();
+
+  function syncReadUrl(ids) {
+    try {
+      var u = new URL(location.href);
+      if (ids.length) u.searchParams.set("r", ids.join(",")); else u.searchParams.delete("r");
+      history.replaceState(null, "", u.href);
+    } catch (e) {}
+  }
 
   function readyChapters() { return TOC.filter(function (c) { return c.status === "ready"; }); }
   function readReadyCount() { return readyChapters().filter(function (c) { return readSet[c.id]; }).length; }
   function saveRead() {
-    LS.set("read", Object.keys(readSet).filter(function (id) { return readSet[id]; }));
+    var ids = readIds();
+    LS.set("read", ids);
+    try { window.name = READ_NAME_PREFIX + JSON.stringify(ids); } catch (e) {}
+    syncReadUrl(ids);
   }
+
+  // Передаём отметки дальше по внутренним ссылкам (и убираем ?r=, если прочитанных нет)
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target;
+    while (a && a !== document && !(a.tagName === "A" && a.hasAttribute("href"))) a = a.parentNode;
+    if (!a || a === document) return;
+    var raw = a.getAttribute("href");
+    if (!raw || raw.charAt(0) === "#" || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) return;
+    if (a.hasAttribute("download") || (a.target && a.target !== "_self")) return;
+    try {
+      var u = new URL(raw, location.href);
+      if (u.protocol !== location.protocol || u.pathname === location.pathname) return;
+      var ids = readIds();
+      if (ids.length) u.searchParams.set("r", ids.join(",")); else u.searchParams.delete("r");
+      a.setAttribute("href", u.href);
+    } catch (err) {}
+  }, true);
 
   /* ----------------------------------------------------------------------
      Боковое меню
@@ -453,8 +511,6 @@
       btn.textContent = done ? "✓ Прочитано" : "Отметить прочитанной";
       btn.setAttribute("aria-pressed", done ? "true" : "false");
     }
-    var chip = $("#read-chip");
-    if (chip) chip.hidden = !readSet[currentChapter];
     var cnt = $("#read-count");
     if (cnt) cnt.textContent = String(readReadyCount());
     var bar = $("#read-bar");
