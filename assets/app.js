@@ -544,6 +544,29 @@
     var readStat = $("[data-stat-row='read']");
     if (readStat) readStat.hidden = readReadyCount() === 0;
 
+    // Плашка «Что уже готово» под оглавлением — обновляется сама при добавлении глав
+    var progress = $("#home-progress");
+    if (progress) {
+      var planned = TOC.filter(function (ch) { return ch.status !== "ready"; });
+      var note = "<strong>Что уже готово:</strong> ";
+      if (planned.length === 0) {
+        note += "все " + TOC.length + " глав переведены и переработаны.";
+      } else {
+        var contiguous = ready.length > 0 && ready.every(function (ch, i) { return ch.num === String(i + 1); });
+        if (contiguous && ready.length > 1) {
+          note += "главы 1–" + esc(ready.length);
+        } else if (ready.length > 0) {
+          note += "главы " + ready.map(function (ch) { return esc(ch.num); }).join(", ");
+        } else {
+          note += "пока ни одной главы";
+        }
+        note += " переведены и переработаны. Следующая на очереди — глава " +
+          esc(planned[0].num) + " «" + esc(planned[0].title) + "».";
+      }
+      note += " Если нашли опечатку или неточность — просто скажите, поправим.";
+      progress.innerHTML = note;
+    }
+
     var firstReady = ready[0];
     $all("[data-first-chapter]").forEach(function (a) {
       if (firstReady) {
