@@ -53,11 +53,11 @@ window.BOOK_TOC = {
     {
       id: "04-ownership", num: "4", title: "Владение (ownership)", short: "Владение",
       desc: "Как Rust управляет памятью без сборщика мусора: владение, заимствование и срезы.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/04-ownership.html",
       sections: [
-        { id: null, title: "4.1. Что такое владение" },
-        { id: null, title: "4.2. Ссылки и заимствование" },
-        { id: null, title: "4.3. Срезы" }
+        { id: "chto-takoe-vladenie", title: "4.1. Что такое владение" },
+        { id: "ssylki", title: "4.2. Ссылки и заимствование" },
+        { id: "srezy", title: "4.3. Срезы" }
       ]
     },
     {
