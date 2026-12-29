@@ -63,21 +63,21 @@ window.BOOK_TOC = {
     {
       id: "05-structs", num: "5", title: "Структуры", short: "Структуры",
       desc: "Свои типы данных: структуры, поля, методы и пример программы.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/05-structs.html",
       sections: [
-        { id: null, title: "5.1. Определение структур" },
-        { id: null, title: "5.2. Пример со структурами" },
-        { id: null, title: "5.3. Методы" }
+        { id: "opredelenie-struktur", title: "5.1. Определение структур" },
+        { id: "primer-struktur", title: "5.2. Пример со структурами" },
+        { id: "metody", title: "5.3. Методы" }
       ]
     },
     {
       id: "06-enums", num: "6", title: "Перечисления и match", short: "Перечисления",
       desc: "Перечисления, сопоставление с образцом и конструкции match, if let, let...else.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/06-enums.html",
       sections: [
-        { id: null, title: "6.1. Перечисления" },
-        { id: null, title: "6.2. Конструкция match" },
-        { id: null, title: "6.3. if let и let...else" }
+        { id: "perechisleniya", title: "6.1. Перечисления" },
+        { id: "match", title: "6.2. Конструкция match" },
+        { id: "if-let", title: "6.3. if let и let...else" }
       ]
     },
     {
