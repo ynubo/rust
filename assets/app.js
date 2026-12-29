@@ -43,6 +43,7 @@
      ---------------------------------------------------------------------- */
   var readSet = {};
   var READ_NAME_PREFIX = "rb-ru-read:";
+  var READ_SCHEMA = 2;
 
   function readIds() {
     return Object.keys(readSet).filter(function (id) { return readSet[id]; });
@@ -52,26 +53,52 @@
     ids.forEach(function (id) { if (typeof id === "string" && id) readSet[id] = true; });
   }
 
-  // Откуда берём отметки «прочитано». Основной канал — localStorage.
-  // Запасные: параметр ?r= в адресе и window.name. Они нужны там, где браузер
-  // не делит localStorage между локальными файлами (file://): отметки тогда
-  // передаются вместе со ссылками при переходе по главам.
-  (function loadRead() {
+  // Одноразовая миграция: в версии с автоотметкой при открытии главы
+  // сохранялись как прочитанные. Сбрасываем эти отметки, чтобы главы не
+  // выглядели прочитанными без ведома читателя.
+  (function migrateReadSchema() {
+    if (LS.get("read-schema", 0) === READ_SCHEMA) return;
+    try { localStorage.removeItem("rb-ru:read"); } catch (e) {}
+    try { if (window.name && window.name.indexOf(READ_NAME_PREFIX) === 0) window.name = ""; } catch (e) {}
     try {
-      var params = new URLSearchParams(location.search);
-      if (params.has("r")) {
-        mergeRead((params.get("r") || "").split(",").filter(Boolean));
-        return;
+      var u = new URL(location.href);
+      if (u.searchParams.has("r")) {
+        u.searchParams.delete("r");
+        history.replaceState(null, "", u.href);
       }
     } catch (e) {}
-    try {
-      if (window.name && window.name.indexOf(READ_NAME_PREFIX) === 0) {
-        mergeRead(JSON.parse(window.name.slice(READ_NAME_PREFIX.length)));
-        return;
-      }
-    } catch (e) {}
-    mergeRead(LS.get("read", []));
+    LS.set("read-schema", READ_SCHEMA);
   })();
+
+  // Откуда берём отметки «прочитано»: window.name (самый свежий канал в этой
+  // вкладке), затем ?r= в адресе (перенос между вкладками), затем localStorage
+  // (сохранение между заходами). Итоговый набор записываем во все каналы,
+  // чтобы главная и главы видели одинаковое состояние.
+  function loadRead(preferStorage) {
+    readSet = {};
+    var source = null;
+    if (preferStorage) source = LS.get("read", null);
+    if (source === null) {
+      try {
+        if (window.name && window.name.indexOf(READ_NAME_PREFIX) === 0) {
+          var parsed = JSON.parse(window.name.slice(READ_NAME_PREFIX.length));
+          if (Array.isArray(parsed)) source = parsed;
+        }
+      } catch (e) {}
+    }
+    if (source === null) {
+      try {
+        var params = new URLSearchParams(location.search);
+        if (params.has("r")) source = (params.get("r") || "").split(",").filter(Boolean);
+      } catch (e) {}
+    }
+    if (source === null) source = LS.get("read", []);
+    mergeRead(source);
+    var ids = readIds();
+    LS.set("read", ids);
+    try { window.name = READ_NAME_PREFIX + JSON.stringify(ids); } catch (e) {}
+  }
+  loadRead(false);
 
   function syncReadUrl(ids) {
     try {
@@ -131,7 +158,7 @@
 
     TOC.forEach(function (ch) {
       var isCurrent = ch.id === currentChapter;
-      html += '<div class="toc-group' + (isCurrent ? " is-current" : "") + '">';
+      html += '<div class="toc-group' + (isCurrent ? " is-current" : "") + '" data-chapter-id="' + esc(ch.id) + '">';
       if (ch.status === "ready") {
         html += '<a class="toc-chapter" href="' + chapterHref(ch) + '"' + (isCurrent ? ' aria-current="page"' : "") + '>' +
           '<span class="toc-num">' + esc(ch.num) + '</span>' +
@@ -530,15 +557,33 @@
       }
     }
   }
+  function syncSidebarReadMarks() {
+    $all("#sidebar .toc-group").forEach(function (group) {
+      var id = group.getAttribute("data-chapter-id");
+      if (!id) return;
+      var link = $("a.toc-chapter", group);
+      if (!link) return;
+      var mark = $(".toc-read", link);
+      if (readSet[id] && !mark) {
+        var s = document.createElement("span");
+        s.className = "toc-read"; s.title = "Прочитано"; s.setAttribute("aria-label", "Прочитано"); s.textContent = "✓";
+        link.appendChild(s);
+      } else if (!readSet[id] && mark) {
+        mark.parentNode.removeChild(mark);
+      }
+    });
+  }
+
+  function refreshReadState(preferStorage) {
+    loadRead(preferStorage);
+    syncSidebarReadMarks();
+    if (isChapterPage) updateReadUi();
+    else renderHome();
+  }
+
   function initReadButton() {
     var btn = $("#mark-read");
     if (!btn) return;
-    // Открытая глава сразу считается прочитанной — нажимать кнопку каждый раз
-    // не нужно. Кнопка остаётся, чтобы снять отметку или поставить её вручную.
-    if (currentChapter && !readSet[currentChapter]) {
-      readSet[currentChapter] = true;
-      saveRead();
-    }
     btn.addEventListener("click", function () {
       if (readSet[currentChapter]) delete readSet[currentChapter]; else readSet[currentChapter] = true;
       saveRead();
@@ -885,6 +930,14 @@
     renderHome();
     initSearch();
     initMisc();
+    // При возврате на страницу из кэша браузера (кнопка «Назад») и при
+    // изменении отметок в другой вкладке обновляем статусы без перезагрузки.
+    window.addEventListener("pageshow", function (e) {
+      if (e.persisted) refreshReadState(false);
+    });
+    window.addEventListener("storage", function (e) {
+      if (e.key === "rb-ru:read") refreshReadState(true);
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
