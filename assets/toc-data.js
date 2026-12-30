@@ -125,60 +125,60 @@ window.BOOK_TOC = {
     {
       id: "11-tests", num: "11", title: "Автоматические тесты", short: "Тесты",
       desc: "Пишем тесты, управляем их запуском и организуем в проекте.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/11-tests.html",
       sections: [
-        { id: null, title: "11.1. Как писать тесты" },
-        { id: null, title: "11.2. Как запускать тесты" },
-        { id: null, title: "11.3. Организация тестов" }
+        { id: "kak-pisat-testy", title: "11.1. Как писать тесты" },
+        { id: "kak-zapuskat-testy", title: "11.2. Как запускать тесты" },
+        { id: "organizaciya-testov", title: "11.3. Организация тестов" }
       ]
     },
     {
       id: "12-grep", num: "12", title: "Проект: консольная утилита", short: "Проект grep",
       desc: "Собираем мини-grep: аргументы, файлы, ошибки, TDD и переменные окружения.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/12-grep.html",
       sections: [
-        { id: null, title: "12.1. Аргументы командной строки" },
-        { id: null, title: "12.2. Чтение файла" },
-        { id: null, title: "12.3. Рефакторинг и ошибки" },
-        { id: null, title: "12.4. Разработка через тестирование" },
-        { id: null, title: "12.5. Переменные окружения" },
-        { id: null, title: "12.6. Вывод ошибок в stderr" }
+        { id: "argumenty", title: "12.1. Аргументы командной строки" },
+        { id: "chtenie-fajla", title: "12.2. Чтение файла" },
+        { id: "refaktoring-i-oshibki", title: "12.3. Рефакторинг и ошибки" },
+        { id: "tdd", title: "12.4. Разработка через тестирование" },
+        { id: "peremennaya-okruzheniya", title: "12.5. Переменные окружения" },
+        { id: "stderr", title: "12.6. Вывод ошибок в stderr" }
       ]
     },
     {
       id: "13-iterators", num: "13", title: "Итераторы и замыкания", short: "Итераторы",
       desc: "Функциональный стиль в Rust: замыкания, итераторы и их производительность.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/13-iterators.html",
       sections: [
-        { id: null, title: "13.1. Замыкания" },
-        { id: null, title: "13.2. Итераторы" },
-        { id: null, title: "13.3. Улучшаем проект" },
-        { id: null, title: "13.4. Производительность" }
+        { id: "zamykaniya", title: "13.1. Замыкания" },
+        { id: "iteratory", title: "13.2. Итераторы" },
+        { id: "uluchshenie-proekta", title: "13.3. Улучшаем проект" },
+        { id: "proizvoditelnost", title: "13.4. Производительность" }
       ]
     },
     {
       id: "14-cargo", num: "14", title: "Cargo и crates.io", short: "Cargo",
       desc: "Профили сборки, публикация крейтов, рабочие пространства и расширения Cargo.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/14-cargo.html",
       sections: [
-        { id: null, title: "14.1. Профили сборки" },
-        { id: null, title: "14.2. Публикация крейта" },
-        { id: null, title: "14.3. Рабочие пространства" },
-        { id: null, title: "14.4. Установка программ" },
-        { id: null, title: "14.5. Свои команды Cargo" }
+        { id: "profili-sborki", title: "14.1. Профили сборки" },
+        { id: "publikaciya", title: "14.2. Публикация крейта" },
+        { id: "rabochie-prostranstva", title: "14.3. Рабочие пространства" },
+        { id: "ustanovka", title: "14.4. Установка программ" },
+        { id: "svoi-komandy", title: "14.5. Свои команды Cargo" }
       ]
     },
     {
       id: "15-smart-pointers", num: "15", title: "Умные указатели", short: "Умные указатели",
       desc: "Box, Deref, Drop, Rc, RefCell и борьба с циклами ссылок.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/15-smart-pointers.html",
       sections: [
-        { id: null, title: "15.1. Box<T>" },
-        { id: null, title: "15.2. Deref" },
-        { id: null, title: "15.3. Drop" },
-        { id: null, title: "15.4. Rc<T>" },
-        { id: null, title: "15.5. RefCell<T>" },
-        { id: null, title: "15.6. Циклы ссылок" }
+        { id: "box", title: "15.1. Box<T>" },
+        { id: "deref", title: "15.2. Deref" },
+        { id: "drop", title: "15.3. Drop" },
+        { id: "rc", title: "15.4. Rc<T>" },
+        { id: "refcell", title: "15.5. RefCell<T>" },
+        { id: "cikly-ssylok", title: "15.6. Циклы ссылок" }
       ]
     },
     {
