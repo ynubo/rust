@@ -240,25 +240,24 @@ window.BOOK_TOC = {
     {
       id: "21-web-server", num: "21", title: "Финальный проект: многопоточный веб-сервер", short: "Веб-сервер",
       desc: "Пишем многопоточный веб-сервер с пулом потоков и аккуратным завершением.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/21-web-server.html",
       sections: [
-        { id: null, title: "21.1. Однопоточный сервер" },
-        { id: null, title: "21.2. Многопоточный сервер" },
-        { id: null, title: "21.3. Корректное завершение" }
+        { id: "odnopotochnyy-server", title: "21.1. Однопоточный сервер" },
+        { id: "mnogopotochnyy-server", title: "21.2. Многопоточный сервер" },
+        { id: "korrektnoe-zavershenie", title: "21.3. Корректное завершение" }
       ]
     },
     {
       id: "22-appendix", num: "22", title: "Приложения", short: "Приложения",
       desc: "Ключевые слова, операторы, выводимые трейты, инструменты, издания и другое.",
-      status: "planned", href: null,
+      status: "ready", href: "chapters/22-appendix.html",
       sections: [
-        { id: null, title: "22.1. Ключевые слова" },
-        { id: null, title: "22.2. Операторы и символы" },
-        { id: null, title: "22.3. Выводимые трейты" },
-        { id: null, title: "22.4. Полезные инструменты" },
-        { id: null, title: "22.5. Издания (editions)" },
-        { id: null, title: "22.6. Переводы книги" },
-        { id: null, title: "22.7. Как устроен nightly Rust" }
+        { id: "klyuchevye-slova", title: "22.1. Ключевые слова" },
+        { id: "operatory-i-simvoly", title: "22.2. Операторы и символы" },
+        { id: "vyvodimye-trejty", title: "22.3. Выводимые трейты" },
+        { id: "poleznye-instrumenty", title: "22.4. Полезные инструменты" },
+        { id: "izdaniya", title: "22.5. Издания (editions)" },
+        { id: "perevody", title: "22.6. Переводы книги" }
       ]
     }
   ]
