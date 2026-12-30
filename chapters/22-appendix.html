@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Глава 22. Приложения — Rust понятно</title>
-  <meta name="description" content="Продвинутые возможности Rust простыми словами: unsafe Rust, сырые указатели, FFI и extern «C», static-переменные, ассоциированные типы и супертрейты, newtype, never type !, Sized и ?Sized, указатели на функции, возврат замыканий и макросы — с примерами, выводом компилятора и проверочными вопросами.">
+  <meta name="description" content="Приложения к Rust простыми словами: ключевые слова, операторы, выводимые трейты, полезные инструменты, издания и переводы книги — с краткими примерами.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script>
@@ -68,19 +68,15 @@
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
           <ul>
-            <li><strong>Unsafe Rust</strong> — это не «режим без проверок», а пять конкретных операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализация <code>unsafe</code>-трейта и чтение полей <code>union</code>. Проверка заимствований и остальные правила внутри <code>unsafe</code> продолжают работать.</li>
-            <li><strong>Сырые указатели</strong> (raw pointers) бывают двух видов: <code>*const T</code> и <code>*mut T</code>. Их можно создавать в безопасном коде операторами <code>&amp;raw const</code> и <code>&amp;raw mut</code>, но разыменование требует <code>unsafe</code>-блока. Они могут быть null, не гарантируют валидность и не чистятся автоматически.</li>
-            <li>Безопасная функция может внутри содержать <code>unsafe</code>-блок и скрывать его за безопасным API — как <code>split_at_mut</code>. Это и есть правильный способ изолировать небезопасный код: маленький блок, понятные инварианты, <code>SAFETY</code>-комментарий.</li>
-            <li><strong>FFI</strong> (Foreign Function Interface) связывает Rust с другими языками: <code>unsafe extern "C" { ... }</code> объявляет внешние функции, а <code>#[unsafe(no_mangle)] pub extern "C" fn</code> экспортирует функцию Rust для C. Глобальные переменные объявляются через <code>static</code>; читать и менять <code>static mut</code> можно только в <code>unsafe</code>.</li>
-            <li><strong>Ассоциированный тип</strong> (associated type) задаёт в трейте тип-заглушку, который реализация указывает один раз: <code>type Item = u32;</code>. Параметры по умолчанию (<code>Add&lt;Rhs = Self&gt;</code>), полностью квалифицированный синтаксис <code>&lt;Dog as Animal&gt;::baby_name()</code>, супертрейты <code>trait OutlinePrint: Display</code> и newtype для обхода orphan rule — остальные герои раздела о трейтах.</li>
-            <li><strong>Новые типы</strong> (newtype) дают типобезопасность и инкапсуляцию, <strong>псевдонимы</strong> (<code>type Kilometers = i32;</code>) — только сокращение записи. Never type <code>!</code> означает «значение никогда не появится» и приводится к любому типу, а <strong>динамически sized типы</strong> (<code>str</code>, <code>[T]</code>, <code>dyn Trait</code>) всегда прячут за указателем; для обобщений по умолчанию действует <code>Sized</code>, которое снимается через <code>?Sized</code>.</li>
-            <li><strong>Указатель на функцию</strong> <code>fn(i32) -&gt; i32</code> — это тип, а не трейт; он реализует все три замыкательных трейта <code>Fn</code>, <code>FnMut</code> и <code>FnOnce</code>. Замыкание нельзя вернуть «как есть»: возвращают <code>impl Fn(...)</code> для одного замыкания или <code>Box&lt;dyn Fn(...)&gt;</code>, когда типы должны совпадать.</li>
-            <li><strong>Макросы</strong> раскрываются на этапе компиляции и умеют то, что не умеют функции: переменное число аргументов и порождение кода. <code>macro_rules!</code> сопоставляет фрагменты (<code>$x:expr</code>) и повторения (<code>$(...),*</code>) и в основном гигиеничен; процедурные макросы живут в отдельном крейте с <code>proc-macro = true</code> и бывают трёх видов: derive, атрибутные и функциональные.</li>
+            <li>Приложения — это краткий справочник по ключевым словам, операторам, выводимым трейтам, инструментам, изданиям и переводам Rust.</li>
+            <li><strong>Ключевые слова и операторы</strong> определяют синтаксис языка; таблицы помогают быстро вспомнить их назначение и приоритет.</li>
+            <li><strong>Выводимые трейты</strong> (<code>Clone</code>, <code>Copy</code>, <code>Debug</code>, <code>Default</code>, <code>Eq</code>, <code>Hash</code>) реализуются через <code>#[derive(...)]</code>, если поведение подходит типу.</li>
+            <li><strong>Инструменты</strong> <code>cargo</code>, <code>rustfmt</code>, <code>clippy</code>, <code>rustdoc</code> и <code>rustup</code> закрывают сборку, форматирование, проверку, документацию и управление версиями.</li>
+            <li><strong>Издания</strong> задаются в <code>Cargo.toml</code> и меняют правила языка; переводы и сообщество помогают учиться дальше после книги.</li>
           </ul>
         </div>
 
         <!-- ============================================================ -->
-        <div class="callout summary"><p class="callout-title"><span class="ico">📌</span> Коротко</p><p>Практическая глава: читаем HTTP, управляем потоками и завершаем сервер без потери работы.</p></div>
         <h2 id="klyuchevye-slova" data-keywords="keywords Rust let fn match trait impl async move">Ключевые слова</h2>
         <p>Слова Rust имеют специальное значение. Зарезервированные и строгие ключевые слова нельзя использовать как обычные имена; сырые идентификаторы помогают при необходимости совместимости.</p>
         <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
