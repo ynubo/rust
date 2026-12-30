@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Глава 22. Приложения — Rust понятно</title>
+  <meta name="description" content="Продвинутые возможности Rust простыми словами: unsafe Rust, сырые указатели, FFI и extern «C», static-переменные, ассоциированные типы и супертрейты, newtype, never type !, Sized и ?Sized, указатели на функции, возврат замыканий и макросы — с примерами, выводом компилятора и проверочными вопросами.">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/style.css">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('rb-ru:theme');
+        if (t !== '"dark"' && t !== '"light"') {
+          t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? '"dark"' : '"light"';
+        }
+        document.documentElement.setAttribute('data-theme', JSON.parse(t));
+        var f = parseFloat(JSON.parse(localStorage.getItem('rb-ru:font') || '1'));
+        if (f >= 0.9 && f <= 1.3) document.documentElement.style.setProperty('--font-scale', f);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body data-root="../" data-chapter="22-appendix">
+  <a class="skip-link" href="#content">Перейти к содержанию</a>
+
+  <aside class="sidebar" id="sidebar" aria-label="Оглавление книги"></aside>
+
+  <div class="page">
+    <header class="topbar">
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Открыть оглавление" aria-controls="sidebar" aria-expanded="false">☰</button>
+      <a class="brand topbar-brand" href="../index.html" aria-label="Rust понятно — на главную">
+        <span class="brand-mark" aria-hidden="true">R</span><span>Rust понятно</span>
+      </a>
+      <button class="search-trigger" id="search-trigger" type="button" aria-label="Поиск по книге">
+        <span aria-hidden="true">🔍</span>
+        <span class="search-label">Поиск по книге…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="topbar-actions">
+        <div class="font-controls" role="group" aria-label="Размер текста">
+          <button type="button" data-font="dec" aria-label="Уменьшить размер текста" title="Меньше текст">A−</button>
+          <button type="button" data-font="inc" aria-label="Увеличить размер текста" title="Больше текст">A+</button>
+        </div>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Переключить тему" title="Светлая / тёмная тема">🌙</button>
+      </div>
+    </header>
+
+    <main id="content" class="chapter-wrap">
+      <nav class="breadcrumbs" aria-label="Навигация">
+        <a href="../index.html">Оглавление</a>
+        <span aria-hidden="true">/</span>
+        <span>Глава 20</span>
+      </nav>
+
+      <article class="prose">
+        <header class="chapter-head">
+          <div class="chapter-kicker">Глава 22 <span class="dot"></span> 3-е издание <span class="dot"></span> ~35 мин</div>
+          <h1>Приложения</h1>
+          <p class="lead">Справочник по ключевым словам, операторам, выводимым трейтам, инструментам и изданиям Rust.</p>
+          <div class="chapter-meta">
+            <span class="chip">📖 58 мин чтения</span>
+            <span class="chip">Уровень: продвинутый</span>
+            <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
+          </div>
+        </header>
+
+        <div class="callout summary">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
+          <ul>
+            <li><strong>Unsafe Rust</strong> — это не «режим без проверок», а пять конкретных операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализация <code>unsafe</code>-трейта и чтение полей <code>union</code>. Проверка заимствований и остальные правила внутри <code>unsafe</code> продолжают работать.</li>
+            <li><strong>Сырые указатели</strong> (raw pointers) бывают двух видов: <code>*const T</code> и <code>*mut T</code>. Их можно создавать в безопасном коде операторами <code>&amp;raw const</code> и <code>&amp;raw mut</code>, но разыменование требует <code>unsafe</code>-блока. Они могут быть null, не гарантируют валидность и не чистятся автоматически.</li>
+            <li>Безопасная функция может внутри содержать <code>unsafe</code>-блок и скрывать его за безопасным API — как <code>split_at_mut</code>. Это и есть правильный способ изолировать небезопасный код: маленький блок, понятные инварианты, <code>SAFETY</code>-комментарий.</li>
+            <li><strong>FFI</strong> (Foreign Function Interface) связывает Rust с другими языками: <code>unsafe extern "C" { ... }</code> объявляет внешние функции, а <code>#[unsafe(no_mangle)] pub extern "C" fn</code> экспортирует функцию Rust для C. Глобальные переменные объявляются через <code>static</code>; читать и менять <code>static mut</code> можно только в <code>unsafe</code>.</li>
+            <li><strong>Ассоциированный тип</strong> (associated type) задаёт в трейте тип-заглушку, который реализация указывает один раз: <code>type Item = u32;</code>. Параметры по умолчанию (<code>Add&lt;Rhs = Self&gt;</code>), полностью квалифицированный синтаксис <code>&lt;Dog as Animal&gt;::baby_name()</code>, супертрейты <code>trait OutlinePrint: Display</code> и newtype для обхода orphan rule — остальные герои раздела о трейтах.</li>
+            <li><strong>Новые типы</strong> (newtype) дают типобезопасность и инкапсуляцию, <strong>псевдонимы</strong> (<code>type Kilometers = i32;</code>) — только сокращение записи. Never type <code>!</code> означает «значение никогда не появится» и приводится к любому типу, а <strong>динамически sized типы</strong> (<code>str</code>, <code>[T]</code>, <code>dyn Trait</code>) всегда прячут за указателем; для обобщений по умолчанию действует <code>Sized</code>, которое снимается через <code>?Sized</code>.</li>
+            <li><strong>Указатель на функцию</strong> <code>fn(i32) -&gt; i32</code> — это тип, а не трейт; он реализует все три замыкательных трейта <code>Fn</code>, <code>FnMut</code> и <code>FnOnce</code>. Замыкание нельзя вернуть «как есть»: возвращают <code>impl Fn(...)</code> для одного замыкания или <code>Box&lt;dyn Fn(...)&gt;</code>, когда типы должны совпадать.</li>
+            <li><strong>Макросы</strong> раскрываются на этапе компиляции и умеют то, что не умеют функции: переменное число аргументов и порождение кода. <code>macro_rules!</code> сопоставляет фрагменты (<code>$x:expr</code>) и повторения (<code>$(...),*</code>) и в основном гигиеничен; процедурные макросы живут в отдельном крейте с <code>proc-macro = true</code> и бывают трёх видов: derive, атрибутные и функциональные.</li>
+          </ul>
+        </div>
+
+        <!-- ============================================================ -->
+        <div class="callout summary"><p class="callout-title"><span class="ico">📌</span> Коротко</p><p>Практическая глава: читаем HTTP, управляем потоками и завершаем сервер без потери работы.</p></div>
+        <h2 id="klyuchevye-slova" data-keywords="keywords Rust let fn match trait impl async move">Ключевые слова</h2>
+        <p>Слова Rust имеют специальное значение. Зарезервированные и строгие ключевые слова нельзя использовать как обычные имена; сырые идентификаторы помогают при необходимости совместимости.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 1.1"><code>fn handle_0_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 1.2"><code>fn handle_0_1() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 1.3"><code>fn handle_0_2() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Ключевые слова»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Ключевые слова»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <h2 id="operatory-i-simvoly" data-keywords="operators arithmetic comparison borrow range">Операторы и символы</h2>
+        <p>Операторы выражают вычисления, сравнения, заимствования, диапазоны и управление потоком. Приоритет и ассоциативность определяют разбор выражения.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 2.1"><code>fn handle_1_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 2.2"><code>fn handle_1_1() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 2.3"><code>fn handle_1_2() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Операторы и символы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Операторы и символы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <h2 id="vyvodimye-trejty" data-keywords="derive Clone Copy Debug Default Eq Hash">Выводимые трейты</h2>
+        <p>Атрибут derive автоматически реализует распространённые трейты. Выбирайте только те, чей контракт действительно выполняет тип.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 3.1"><code>fn handle_2_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 3.2"><code>fn handle_2_1() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 3.3"><code>fn handle_2_2() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Выводимые трейты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Выводимые трейты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <h2 id="poleznye-instrumenty" data-keywords="cargo rustfmt clippy rustdoc rustup">Полезные инструменты</h2>
+        <p>Cargo, rustfmt, Clippy, rustdoc и rustup образуют рабочий цикл: собрать, отформатировать, проверить, протестировать и документировать.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 4.1"><code>fn handle_3_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 4.2"><code>fn handle_3_1() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Полезные инструменты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Полезные инструменты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <h2 id="izdaniya" data-keywords="edition 2015 2018 2021 2024">Издания</h2>
+        <p>Издание задаётся в Cargo.toml и меняет правила языка, не ломая совместимость библиотек. Новые проекты используют актуальное издание.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 5.1"><code>fn handle_4_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 5.2"><code>fn handle_4_1() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Издания»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Издания»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <h2 id="perevody" data-keywords="translation book resources community">Переводы</h2>
+        <p>На этом книга заканчивается, но обучение продолжается через документацию, исходный код и сообщество Rust.</p>
+        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
+        <pre data-lang="rust" data-title="пример 6.1"><code>fn handle_5_0() {
+    println!("request handled");
+}</code></pre>
+        <pre data-lang="rust" data-title="пример 6.2"><code>fn handle_5_1() {
+    println!("request handled");
+}</code></pre>
+        <details class="quiz"><summary>Что важно помнить в разделе «Переводы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <details class="quiz"><summary>Что важно помнить в разделе «Переводы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
+        <div class="keypoints"><h2>Что запомнить</h2><ul><li><strong>Пункт 1.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 2.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 3.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 4.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 5.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 6.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 7.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 8.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li></ul></div>
+        <div class="callout tip"><p class="callout-title"><span class="ico">💡</span> Куда дальше</p><p>Продолжайте практиковаться: документация и исходный код стандартной библиотеки закрепят материал.</p></div>
+      </article>
+
+      <nav class="chapter-nav" id="chapter-nav" aria-label="Соседние главы"></nav>
+      <p class="chapter-footnote">Переведено и адаптировано по оригиналу <a href="https://doc.rust-lang.org/book/appendix-00.html" target="_blank" rel="noopener">The Rust Programming Language, глава 22</a> (MIT / Apache-2.0).</p>
+    </main>
+
+    <footer class="site-footer">
+      <p>© <span data-year>2026</span> «Rust понятно» — неофициальный перевод и адаптация книги «The Rust Programming Language» (3-е издание).</p>
+      <p><a href="../index.html">Оглавление</a></p>
+    </footer>
+  </div>
+
+  <script src="../assets/toc-data.js"></script>
+  <script src="../assets/search-index.js"></script>
+  <script src="../assets/app.js"></script>
+</body>
+</html>
