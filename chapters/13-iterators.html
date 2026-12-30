@@ -73,7 +73,7 @@
             <li>Захват бывает трёх видов: по неизменяемой ссылке, по изменяемой ссылке и по владению. Ключевое слово <code>move</code> заставляет забрать значения в замыкание — это нужно, например, для <code>thread::spawn</code>.</li>
             <li>Трейты <code>Fn</code>, <code>FnMut</code>, <code>FnOnce</code> описывают, как замыкание обращается с захваченным: только читает, изменяет или забирает владение. Любое замыкание реализует как минимум <code>FnOnce</code>.</li>
             <li><strong>Итераторы ленивы</strong>: адаптеры (<code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>, <code>chain</code>) лишь возвращают новый итератор и ничего не делают, пока не вызван потребитель.</li>
-            <li>Потребители (<code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>, <code>next</code>) исчерпывают итератор и возвращают значение. Цикл <code>for</code> — синтаксический сахар над итератором.</li>
+            <li>Потребители (<code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>) исчерпывают итератор и возвращают итоговое значение; <code>next()</code> лишь получает следующий элемент как <code>Option</code>. Цикл <code>for</code> — синтаксический сахар над итератором.</li>
             <li>Трейт <code>Iterator</code> требует реализовать только <code>next</code>. Методы <code>iter</code>, <code>iter_mut</code> и <code>into_iter</code> дают итераторы по <code>&amp;T</code>, <code>&amp;mut T</code> и <code>T</code>.</li>
             <li>В minigrep <code>Config::build</code> теперь принимает <code>impl Iterator&lt;Item = String&gt;</code> и обходится без <code>clone</code>, а <code>search</code> превращается в цепочку <code>lines().filter(...).collect()</code>.</li>
             <li>Итераторы и замыкания компилируются примерно в тот же код, что и ручной цикл, — это и есть zero-cost abstractions.</li>
@@ -306,7 +306,7 @@ fn main() {
               <tr><th>Трейт</th><th>Что делает замыкание</th><th>Сколько раз вызывается</th><th>Пример</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>FnOnce</code></td><td>Забирает захваченное значение наружу (перемещает владение)</td><td>Один раз</td><td><code>|| drop(value)</code>, <code>unwrap_or_else</code></td></tr>
+              <tr><td><code>FnOnce</code></td><td>Может забрать захваченное значение наружу (переместить владение)</td><td>Не более одного раза</td><td><code>|| drop(value)</code>, <code>unwrap_or_else</code></td></tr>
               <tr><td><code>FnMut</code></td><td>Не забирает значение, но может его изменять</td><td>Несколько раз</td><td><code>|r| { count += 1; r.width }</code>, <code>sort_by_key</code></td></tr>
               <tr><td><code>Fn</code></td><td>Только читает захваченное или ничего не захватывает</td><td>Несколько раз, в том числе параллельно</td><td><code>|x| x + 1</code>, <code>|line| line.contains(query)</code></td></tr>
             </tbody>
@@ -361,14 +361,28 @@ fn main() {
 
         <p>Замыкание <code>|r| r.width</code> ничего не захватывает и не меняет, поэтому удовлетворяет и <code>Fn</code>, и <code>FnMut</code>. А вот если попытаться «посчитать вызовы», каждый раз перемещая <code>String</code> из окружения в вектор, получится замыкание только с <code>FnOnce</code> — и <code>sort_by_key</code> его не примет:</p>
 
-        <pre data-lang="rust" data-title="src/main.rs — не скомпилируется"><code>let mut sort_operations = vec![];
-let value = String::from("closure called");
+        <pre data-lang="rust" data-title="src/main.rs — не скомпилируется"><code>#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
 
-// value перемещается наружу при каждом вызове — так можно только один раз
-list.sort_by_key(|r| {
-    sort_operations.push(value);
-    r.width
-});</code></pre>
+fn main() {
+    let mut list = [
+        Rectangle { width: 10, height: 1 },
+        Rectangle { width: 3, height: 5 },
+        Rectangle { width: 7, height: 12 },
+    ];
+
+    let mut sort_operations = vec![];
+    let value = String::from("closure called");
+
+    list.sort_by_key(|r| {
+        sort_operations.push(value);
+        r.width
+    });
+    println!("{list:#?}");
+}</code></pre>
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 error[E0507]: cannot move out of `value`, a captured variable in an `FnMut` closure
@@ -556,14 +570,14 @@ warning: unused `Map` that must be used
         <div class="table-wrap">
           <table>
             <thead>
-              <tr><th>Адаптеры — возвращают новый итератор</th><th>Потребители — возвращают результат и забирают итератор</th></tr>
+              <tr><th>Адаптеры — возвращают новый итератор</th><th>Потребители — возвращают результат</th></tr>
             </thead>
             <tbody>
               <tr><td><code>map(f)</code> — преобразовать каждый элемент</td><td><code>collect()</code> — собрать в <code>Vec</code>, <code>String</code>, <code>HashMap</code> и т. п.</td></tr>
               <tr><td><code>filter(p)</code> — оставить элементы, для которых предикат <code>p</code> истинен</td><td><code>sum()</code> — сложить все элементы</td></tr>
               <tr><td><code>enumerate()</code> — добавить индекс: <code>(usize, T)</code></td><td><code>fold(init, f)</code> — свернуть последовательность в одно значение</td></tr>
               <tr><td><code>zip(other)</code> — пары элементов из двух итераторов</td><td><code>count()</code> — вернуть количество элементов</td></tr>
-              <tr><td><code>take(n)</code> / <code>skip(n)</code> — взять первые <code>n</code> / пропустить <code>n</code></td><td><code>next()</code> — получить следующий элемент как <code>Option&lt;T&gt;</code></td></tr>
+              <tr><td><code>take(n)</code> / <code>skip(n)</code> — взять первые <code>n</code> / пропустить <code>n</code></td><td><code>next()</code> — получить следующий элемент как <code>Option&lt;T&gt;</code> (продвигает итератор, но не забирает его)</td></tr>
               <tr><td><code>chain(other)</code> — сначала один итератор, потом другой</td><td><code>for_each(f)</code> — выполнить действие для каждого элемента</td></tr>
               <tr><td><code>rev()</code>, <code>flat_map(f)</code>, <code>peekable()</code> и десятки других</td><td><code>any</code>, <code>all</code>, <code>find</code>, <code>min</code>, <code>max</code>, <code>position</code></td></tr>
             </tbody>
@@ -711,7 +725,7 @@ mod tests {
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> <code>next</code> и <code>mut</code></p>
-          <p><code>next</code> принимает <code>&amp;mut self</code>, поэтому итератор, у которого вы вызываете методы напрямую, должен быть объявлен через <code>mut</code>. В цикле <code>for</code> этого делать не нужно: цикл сам забирает итератор и делает его изменяемым. И помните, что цикл <code>for x in v</code> перемещает <code>v</code>: если коллекция ещё нужна, пишите <code>&amp;v</code> или <code>v.iter()</code>.</p>
+          <p><code>next</code> принимает <code>&amp;mut self</code>, поэтому итератор, у которого вы вызываете <code>next()</code> напрямую, должен быть объявлен через <code>mut</code>. В цикле <code>for</code> этого делать не нужно: цикл сам забирает итератор и делает его изменяемым. И помните, что цикл <code>for x in v</code> перемещает <code>v</code>: если коллекция ещё нужна, пишите <code>&amp;v</code> или <code>v.iter()</code>.</p>
         </div>
 
         <details class="quiz">
@@ -819,7 +833,7 @@ mod tests {
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Почему <code>match</code>, а не <code>unwrap</code>?</p>
-          <p><code>unwrap</code> запаниковал бы при слишком малом числе аргументов с невнятным сообщением. <code>match</code> позволяет вернуть собственный <code>Err("Didn't get a query string")</code>, а <code>unwrap_or_else</code> в <code>main</code> красиво напечатает его в <code>stderr</code> и завершит программу с кодом 1. <code>?</code> здесь тоже не подошёл бы: тип ошибки <code>build</code> — <code>&amp;'static str</code>, а не <code>Box&lt;dyn Error&gt;</code>.</p>
+          <p><code>unwrap</code> запаниковал бы при слишком малом числе аргументов с невнятным сообщением. <code>match</code> позволяет вернуть собственный <code>Err("Didn't get a query string")</code>, а <code>unwrap_or_else</code> в <code>main</code> красиво напечатает его в <code>stderr</code> и завершит программу с кодом 1. <code>?</code> напрямую к <code>Option&lt;String&gt;</code> из <code>args.next()</code> не применить: его пришлось бы сначала превратить в <code>Result</code> через <code>ok_or</code>, так что <code>match</code> здесь нагляднее.</p>
         </div>
 
         <h3>Переписываем <code>search</code> на итераторах</h3>
@@ -910,7 +924,7 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</code
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Сделайте <code>search</code> ленивой</p>
-          <p>Уберите <code>collect()</code> и поменяйте тип возврата на <code>impl Iterator&lt;Item = &amp;'a str&gt;</code> — функция сама станет адаптером. Тогда <code>run</code> начнёт печатать строки по мере их нахождения, не дожидаясь чтения всего файла, а для больших файлов и раннего выхода это заметно. Вот ленивый вариант:</p>
+          <p>Уберите <code>collect()</code> и поменяйте тип возврата на <code>impl Iterator&lt;Item = &amp;'a str&gt;</code> — функция сама станет адаптером. Тогда <code>run</code> начнёт печатать строки по мере их нахождения, не дожидаясь сбора всех совпадений в вектор, — это заметно на больших файлах и при досрочном прекращении обхода. Вот ленивый вариант:</p>
         </div>
 
         <pre data-lang="rust" data-title="src/lib.rs — ленивый вариант"><code>pub fn search&lt;'a&gt;(
@@ -921,7 +935,7 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</code
     contents.lines().filter(move |line| line.contains(query))
 }</code></pre>
 
-        <p>В сигнатуре важно, что <code>query</code> и <code>contents</code> имеют одно время жизни <code>'a</code>: возвращаемый итератор хранит замыкание, которое одолжило <code>query</code>, поэтому не может пережить её. Заодно придётся поправить тесты — вместо сравнения <code>Vec</code> собирать результат в вектор или сравнивать через <code>collect::&lt;Vec&lt;_&gt;&gt;()</code>. Если запустить <code>minigrep</code> на большом файле до и после изменения, разница в поведении станет видна: раньше программа молчала, пока не соберёт все совпадения, теперь строки появляются по мере чтения.</p>
+        <p>В сигнатуре важно, что <code>query</code> и <code>contents</code> имеют одно время жизни <code>'a</code>: возвращаемый итератор хранит замыкание, которое одолжило <code>query</code>, поэтому не может пережить её. Заодно придётся поправить тесты — вместо сравнения <code>Vec</code> собирать результат в вектор или сравнивать через <code>collect::&lt;Vec&lt;_&gt;&gt;()</code>. Если запустить <code>minigrep</code> на большом файле до и после изменения, разница в поведении станет видна: файл в обоих случаях сначала полностью читается в <code>String</code>, но раньше программа молчала, пока не соберёт все совпадения в вектор, а теперь строки появляются по мере обхода уже прочитанного содержимого.</p>
 
         <h3>Цикл или итератор?</h3>
         <p>Стоит ли всегда заменять <code>for</code> на адаптеры? Большинство Rust-программистов предпочитают итераторный стиль. Поначалу он кажется непривычным, но когда вы освоите основные адаптеры, цепочки читаются легче: вместо жонглирования индексами и <code>push</code> код выражает главную цель — «отфильтровать строки по условию». Детали обхода абстрагированы, и на переднем плане остаётся то, что специфично именно для этой задачи.</p>
@@ -997,7 +1011,7 @@ test bench_search_iter ... bench:  19,234,900 ns/iter (+/- 657,200)</code></pre>
           <ul>
             <li>Замыкание — анонимная функция, захватывающая окружение. Синтаксис <code>|x| x + 1</code>; типы выводятся один раз и фиксируются.</li>
             <li>Захват бывает по <code>&amp;T</code>, по <code>&amp;mut T</code> и по владению; <code>move</code> заставляет забрать значения — это стандартный приём для <code>thread::spawn</code>.</li>
-            <li><code>FnOnce</code> — вызов один раз, <code>FnMut</code> — многократно с изменением, <code>Fn</code> — многократно без изменения. Трейты складываются: <code>Fn</code> ⊂ <code>FnMut</code> ⊂ <code>FnOnce</code>.</li>
+            <li><code>FnOnce</code> — вызов не более одного раза, <code>FnMut</code> — многократно с изменением, <code>Fn</code> — многократно без изменения. Трейты складываются: <code>Fn</code> ⊂ <code>FnMut</code> ⊂ <code>FnOnce</code>.</li>
             <li>Итераторы ленивы. Трейт <code>Iterator</code> требует только <code>next</code> и <code>type Item</code>; <code>iter</code>, <code>iter_mut</code>, <code>into_iter</code> дают <code>&amp;T</code>, <code>&amp;mut T</code>, <code>T</code>.</li>
             <li>Адаптеры (<code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>, <code>chain</code>) возвращают итератор, потребители (<code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>) — результат.</li>
             <li>В minigrep <code>Config::build</code> принимает <code>impl Iterator&lt;Item = String&gt;</code> и не клонирует строки, а <code>search</code> сокращается до <code>lines().filter(...).collect()</code>.</li>
@@ -1013,7 +1027,7 @@ test bench_search_iter ... bench:  19,234,900 ns/iter (+/- 657,200)</code></pre>
             <li><code>FnOnce</code> — можно вызвать один раз; <code>FnMut</code> — многократно, меняя захваченное; <code>Fn</code> — многократно без изменений. В ограничениях выбирайте самый слабый достаточный трейт.</li>
             <li>Итератор ленив: адаптеры лишь настраивают конвейер, работа начинается только с потребителем. <code>for</code> — сахар над <code>next()</code>.</li>
             <li><code>impl Iterator for Type</code> требует <code>type Item</code> и <code>fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;</code>; остальные методы приходят из трейта.</li>
-            <li><code>iter()</code> → <code>&amp;T</code>, <code>iter_mut()</code> → <code>&amp;mut T</code>, <code>into_iter()</code> → <code>T</code>. Адаптеры: <code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>, <code>chain</code>. Потребители: <code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>, <code>next</code>.</li>
+            <li><code>iter()</code> → <code>&amp;T</code>, <code>iter_mut()</code> → <code>&amp;mut T</code>, <code>into_iter()</code> → <code>T</code>. Адаптеры: <code>map</code>, <code>filter</code>, <code>enumerate</code>, <code>zip</code>, <code>take</code>, <code>skip</code>, <code>chain</code>. Потребители: <code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>; <code>next()</code> возвращает следующий элемент (<code>Option</code>), не забирая итератор.</li>
             <li>minigrep: <code>Config::build(mut args: impl Iterator&lt;Item = String&gt;)</code> без <code>clone</code>; <code>search</code> — <code>contents.lines().filter(|line| line.contains(query)).collect()</code>; ленивый вариант возвращает <code>impl Iterator&lt;Item = &amp;'a str&gt;</code>.</li>
             <li>Итераторы и замыкания — zero-cost abstractions: компилируются в тот же эффективный код, что и ручной цикл, поэтому их можно использовать без опасений за скорость.</li>
           </ul>

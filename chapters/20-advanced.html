@@ -68,11 +68,11 @@
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
           <ul>
-            <li><strong>Unsafe Rust</strong> — это не «режим без проверок», а пять конкретных операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализация <code>unsafe</code>-трейта и чтение полей <code>union</code>. Проверка заимствований и остальные правила внутри <code>unsafe</code> продолжают работать.</li>
+            <li><strong>Unsafe Rust</strong> — это не «режим без проверок», а пять конкретных операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализация <code>unsafe</code>-трейта и доступ к полям <code>union</code>. Проверка заимствований и остальные правила внутри <code>unsafe</code> продолжают работать.</li>
             <li><strong>Сырые указатели</strong> (raw pointers) бывают двух видов: <code>*const T</code> и <code>*mut T</code>. Их можно создавать в безопасном коде операторами <code>&amp;raw const</code> и <code>&amp;raw mut</code>, но разыменование требует <code>unsafe</code>-блока. Они могут быть null, не гарантируют валидность и не чистятся автоматически.</li>
             <li>Безопасная функция может внутри содержать <code>unsafe</code>-блок и скрывать его за безопасным API — как <code>split_at_mut</code>. Это и есть правильный способ изолировать небезопасный код: маленький блок, понятные инварианты, <code>SAFETY</code>-комментарий.</li>
             <li><strong>FFI</strong> (Foreign Function Interface) связывает Rust с другими языками: <code>unsafe extern "C" { ... }</code> объявляет внешние функции, а <code>#[unsafe(no_mangle)] pub extern "C" fn</code> экспортирует функцию Rust для C. Глобальные переменные объявляются через <code>static</code>; читать и менять <code>static mut</code> можно только в <code>unsafe</code>.</li>
-            <li><strong>Ассоциированный тип</strong> (associated type) задаёт в трейте тип-заглушку, который реализация указывает один раз: <code>type Item = u32;</code>. Параметры по умолчанию (<code>Add&lt;Rhs = Self&gt;</code>), полностью квалифицированный синтаксис <code>&lt;Dog as Animal&gt;::baby_name()</code>, супертрейты <code>trait OutlinePrint: Display</code> и newtype для обхода orphan rule — остальные герои раздела о трейтах.</li>
+            <li><strong>Ассоциированный тип</strong> (associated type) задаёт в трейте тип-заглушку, который реализация указывает один раз: <code>type Item = u32;</code>. Параметры типа по умолчанию (<code>Add&lt;Rhs = Self&gt;</code>), полностью квалифицированный синтаксис <code>&lt;Dog as Animal&gt;::baby_name()</code>, супертрейты <code>trait OutlinePrint: Display</code> и newtype для обхода orphan rule — остальные герои раздела о трейтах.</li>
             <li><strong>Новые типы</strong> (newtype) дают типобезопасность и инкапсуляцию, <strong>псевдонимы</strong> (<code>type Kilometers = i32;</code>) — только сокращение записи. Never type <code>!</code> означает «значение никогда не появится» и приводится к любому типу, а <strong>динамически sized типы</strong> (<code>str</code>, <code>[T]</code>, <code>dyn Trait</code>) всегда прячут за указателем; для обобщений по умолчанию действует <code>Sized</code>, которое снимается через <code>?Sized</code>.</li>
             <li><strong>Указатель на функцию</strong> <code>fn(i32) -&gt; i32</code> — это тип, а не трейт; он реализует все три замыкательных трейта <code>Fn</code>, <code>FnMut</code> и <code>FnOnce</code>. Замыкание нельзя вернуть «как есть»: возвращают <code>impl Fn(...)</code> для одного замыкания или <code>Box&lt;dyn Fn(...)&gt;</code>, когда типы должны совпадать.</li>
             <li><strong>Макросы</strong> раскрываются на этапе компиляции и умеют то, что не умеют функции: переменное число аргументов и порождение кода. <code>macro_rules!</code> сопоставляет фрагменты (<code>$x:expr</code>) и повторения (<code>$(...),*</code>) и в основном гигиеничен; процедурные макросы живут в отдельном крейте с <code>proc-macro = true</code> и бывают трёх видов: derive, атрибутные и функциональные.</li>
@@ -253,7 +253,7 @@ fn main() {
     let (left, right) = split_at_mut(&amp;mut vector, 3);
 }</code></pre>
 
-        <p><code>from_raw_parts_mut</code> и <code>ptr.add</code> — небезопасные функции: они доверяют, что указатель валиден и что смещение не выходит за границы. Но мы проверили <code>mid &lt;= len</code> и получили <code>ptr</code> из живого среза, поэтому оба новых среза корректны и не пересекаются. Саму <code>split_at_mut</code> помечать <code>unsafe</code> не нужно: её API безопасен, а инварианты upheld внутри.</p>
+        <p><code>from_raw_parts_mut</code> и <code>ptr.add</code> — небезопасные функции: они доверяют, что указатель валиден и что смещение не выходит за границы. Но мы проверили <code>mid &lt;= len</code> и получили <code>ptr</code> из живого среза, поэтому оба новых среза корректны и не пересекаются. Саму <code>split_at_mut</code> помечать <code>unsafe</code> не нужно: её API безопасен, а инварианты соблюдены внутри.</p>
 
         <p>Сравните с антипримером: если собрать срез из произвольного адреса <code>let r = 0x01234usize as *mut i32;</code> и вызвать <code>unsafe { slice::from_raw_parts_mut(r, 10000) }</code>, компилятор пропустит это, но использовать такой срез — значит сразу получить неопределённое поведение. <code>unsafe</code> не делает этот код корректным.</p>
 
@@ -422,7 +422,7 @@ cargo +nightly miri test</code></pre>
           <summary>Что именно отключает ключевое слово <code>unsafe</code> и что продолжает проверяться?</summary>
           <div class="quiz-body">
             <p class="answer-label">Ответ</p>
-            <p>Оно не отключает ничего из обычных проверок: borrow checker, типы, времена жизни и правила владения продолжают работать. <code>unsafe</code> лишь разрешает пять операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции или метода, доступ к <code>static mut</code>, реализацию <code>unsafe</code>-трейта и чтение полей <code>union</code>. За корректность этих операций отвечает программист.</p>
+            <p>Оно не отключает ничего из обычных проверок: borrow checker, типы, времена жизни и правила владения продолжают работать. <code>unsafe</code> лишь разрешает пять операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции или метода, доступ к <code>static mut</code>, реализацию <code>unsafe</code>-трейта и доступ к полям <code>union</code>. За корректность этих операций отвечает программист.</p>
           </div>
         </details>
 
@@ -500,7 +500,7 @@ impl Iterator for Counter {
 
         <p>Ассоциированный тип — часть контракта трейта: реализация обязана его задать. Давайте ему говорящее имя вроде <code>Item</code>, <code>Output</code> или <code>Error</code>, чтобы API читалось без документации.</p>
 
-        <h3>Параметры по умолчанию и перегрузка операторов</h3>
+        <h3>Параметры типа по умолчанию и перегрузка операторов</h3>
         <p>У обобщённых параметров трейта можно указать значение по умолчанию: <code>&lt;PlaceholderType = ConcreteType&gt;</code>. Тогда реализации, которым подходит обычный вариант, не обязаны писать лишнее. Классический пример — перегрузка операторов: Rust не позволяет придумывать свои операторы, но разрешает переопределять поведение операторов из <code>std::ops</code>.</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>use std::ops::Add;
@@ -811,7 +811,7 @@ x + y = 10</code></pre>
     let f: Thunk = Box::new(|| println!("hi"));
 
     fn takes_long_type(f: Thunk) {
-        // ...
+        f();
     }
 
     fn returns_long_type() -&gt; Thunk {
@@ -895,7 +895,14 @@ fn main() {
 
         <p>То же самое происходит с <code>panic!</code>. В стандартной реализации <code>Option::unwrap</code> есть такой код:</p>
 
-        <pre data-lang="rust" data-title="упрощённая реализация Option::unwrap"><code>impl&lt;T&gt; Option&lt;T&gt; {
+        <pre data-lang="rust" data-title="упрощённая реализация Option::unwrap"><code>enum Option&lt;T&gt; {
+    Some(T),
+    None,
+}
+
+use crate::Option::*;
+
+impl&lt;T&gt; Option&lt;T&gt; {
     pub fn unwrap(self) -&gt; T {
         match self {
             Some(val) =&gt; val,
@@ -919,13 +926,14 @@ fn main() {
     let s2: str = "How's it going?";
 }</code></pre>
 
-        <pre data-lang="console" data-title="терминал"><code>error[E0277]: the size for values of type `str` cannot be known at compilation time
- --&gt; src/main.rs:2:13
+        <pre data-lang="console" data-title="терминал — фрагмент вывода"><code>error[E0277]: the size for values of type `str` cannot be known at compilation time
+ --&gt; src/main.rs:2:9
   |
 2 |     let s1: str = "Hello there!";
-  |             ^^^ doesn't have a size known at compile-time
+  |         ^^ doesn't have a size known at compile-time
   |
-  = help: the trait `Sized` is not implemented for `str`</code></pre>
+  = help: the trait `Sized` is not implemented for `str`
+  = note: all local variables must have a statically known size</code></pre>
 
         <p>Причина в том, что все значения одного типа должны занимать одинаковый объём памяти, а строки разной длины — 12 и 15 байт — в один размер не помещаются. Поэтому <code>str</code> нельзя положить в переменную или принять по значению. Зато можно взять <code>&amp;str</code>: это <strong>толстый указатель</strong> (fat pointer) из двух слов — адреса данных и длины. Его размер известен и равен двум <code>usize</code>, какова бы ни была длина строки.</p>
 
@@ -1331,7 +1339,7 @@ pub fn some_name(input: TokenStream) -&gt; TokenStream {
               <tr><th>Вид</th><th>Атрибут</th><th>Вход</th><th>Где применяется</th><th>Пример</th></tr>
             </thead>
             <tbody>
-              <tr><td>Custom derive</td><td><code>#[proc_macro_derive(Имя)]</code></td><td>Имя аннотированного типа</td><td>Структуры и перечисления вместе с <code>#[derive(...)]</code></td><td><code>#[derive(HelloMacro)]</code></td></tr>
+              <tr><td>Custom derive</td><td><code>#[proc_macro_derive(Имя)]</code></td><td>Токены аннотированной структуры или перечисления (имя типа извлекается из них)</td><td>Структуры и перечисления вместе с <code>#[derive(...)]</code></td><td><code>#[derive(HelloMacro)]</code></td></tr>
               <tr><td>Атрибутный (attribute-like)</td><td><code>#[proc_macro_attribute]</code></td><td>Два потока: аргументы атрибута и элемент</td><td>Любой элемент: функция, структура, модуль, <code>impl</code></td><td><code>#[route(GET, "/")]</code></td></tr>
               <tr><td>Функциональный (function-like)</td><td><code>#[proc_macro]</code></td><td>Один поток — всё, что в скобках вызова</td><td>Вызов, похожий на вызов функции</td><td><code>sql!(SELECT ...)</code></td></tr>
             </tbody>
@@ -1339,7 +1347,7 @@ pub fn some_name(input: TokenStream) -&gt; TokenStream {
         </div>
 
         <h3>Custom derive: свой <code>#[derive]</code></h3>
-        <p>Самый частый вид. Сделаем крейт <code>hello_macro</code> с трейтом <code>HelloMacro</code> и одним ассоциированным методом. Пользователь помечает свой тип <code>#[derive(HelloMacro)]</code> и получает реализацию автоматически.</p>
+        <p>Самый частый вид. Сделаем крейт <code>hello_macro</code> с трейтом <code>HelloMacro</code> и одной ассоциированной функцией. Пользователь помечает свой тип <code>#[derive(HelloMacro)]</code> и получает реализацию автоматически.</p>
 
         <pre data-lang="rust" data-title="hello_macro/src/lib.rs"><code>pub trait HelloMacro {
     fn hello_macro();
@@ -1454,11 +1462,11 @@ pub fn sql(input: TokenStream) -&gt; TokenStream {
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>
-            <li><strong>Unsafe Rust</strong> даёт пять суперсил: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализацию <code>unsafe</code>-трейта и чтение полей <code>union</code>. Borrow checker и остальные проверки при этом не отключаются.</li>
+            <li><strong>Unsafe Rust</strong> даёт пять суперсил: разыменование сырого указателя, вызов <code>unsafe</code>-функции, доступ к <code>static mut</code>, реализацию <code>unsafe</code>-трейта и доступ к полям <code>union</code>. Borrow checker и остальные проверки при этом не отключаются.</li>
             <li><strong>Сырые указатели</strong> <code>*const T</code> и <code>*mut T</code> создаются через <code>&amp;raw const</code> / <code>&amp;raw mut</code> в безопасном коде, но разыменовываются только в <code>unsafe</code>. Они могут быть null, не гарантируют валидность и не чистятся автоматически.</li>
             <li>Небезопасный код изолируют в маленьком <code>unsafe</code>-блоке за безопасным API — как в <code>split_at_mut</code>. Рядом пишут <code>// SAFETY:</code> с обоснованием, а для проверки используют Miri (<code>cargo +nightly miri run</code>).</li>
             <li><strong>FFI</strong>: внешние функции объявляют в <code>unsafe extern "C" { ... }</code> (безопасные помечают <code>safe fn</code>), а функции Rust экспортируют через <code>#[unsafe(no_mangle)] pub extern "C" fn</code>. <code>static mut</code> требует <code>unsafe</code>, потому что глобальное изменяемое состояние легко приводит к гонкам данных.</li>
-            <li><strong>Ассоциированный тип</strong> (<code>type Item;</code>) фиксирует один тип на реализацию трейта, в отличие от параметра-типа. <strong>Параметры по умолчанию</strong> (<code>Add&lt;Rhs = Self&gt;</code>) упрощают реализации, <strong>полностью квалифицированный синтаксис</strong> <code>&lt;Dog as Animal&gt;::baby_name()</code> разрешает неоднозначность имён, <strong>супертрейт</strong> <code>trait OutlinePrint: Display</code> требует реализации другого трейта, а <strong>newtype</strong> обходит orphan rule.</li>
+            <li><strong>Ассоциированный тип</strong> (<code>type Item;</code>) фиксирует один тип на реализацию трейта, в отличие от параметра-типа. <strong>Параметры типа по умолчанию</strong> (<code>Add&lt;Rhs = Self&gt;</code>) упрощают реализации, <strong>полностью квалифицированный синтаксис</strong> <code>&lt;Dog as Animal&gt;::baby_name()</code> разрешает неоднозначность имён, <strong>супертрейт</strong> <code>trait OutlinePrint: Display</code> требует реализации другого трейта, а <strong>newtype</strong> обходит orphan rule.</li>
             <li><strong>Newtype</strong> создаёт новый тип — для типобезопасности единиц измерения и инкапсуляции; <strong>псевдоним</strong> <code>type Kilometers = i32;</code> — лишь второе имя того же типа. <strong>Never type</strong> <code>!</code> означает «никогда не возвращается» и приводится к любому типу (<code>panic!</code>, <code>continue</code>, бесконечный <code>loop</code>). <strong>DST</strong> (<code>str</code>, <code>[T]</code>, <code>dyn Trait</code>) всегда живут за указателем; <code>Sized</code> действует по умолчанию, а <code>?Sized</code> снимает ограничение.</li>
             <li><strong>Указатель на функцию</strong> <code>fn(i32) -&gt; i32</code> — тип, который реализует <code>Fn</code>, <code>FnMut</code> и <code>FnOnce</code>; предпочтительнее обобщение <code>F: Fn(...)</code>. Замыкание возвращают как <code>impl Fn(...)</code>, если оно одно, или как <code>Box&lt;dyn Fn(...)&gt;</code>, если нужно собрать несколько разных замыканий в один тип.</li>
             <li><strong>Макросы</strong> раскрываются при компиляции: <code>macro_rules!</code> сопоставляет фрагменты (<code>$x:expr</code>) и повторения (<code>$(...),*</code>) и гигиеничен для локальных имён. Процедурные макросы живут в крейте с <code>proc-macro = true</code>, принимают и возвращают <code>TokenStream</code> и бывают производящими <code>derive</code>, атрибутными и функциональными.</li>

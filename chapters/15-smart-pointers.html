@@ -662,7 +662,7 @@ count after c goes out of scope = 2</code></pre>
               <tr><th>Тип</th><th>Владение</th><th>Изменяемость</th><th>Где проверяются заимствования</th><th>Потоки</th></tr>
             </thead>
             <tbody>
-              <tr><td><code>Box&lt;T&gt;</code></td><td>Один владелец</td><td>Неизменяемые и изменяемые заимствования</td><td>Во время компиляции</td><td>Можно в разных потоках</td></tr>
+              <tr><td><code>Box&lt;T&gt;</code></td><td>Один владелец</td><td>Неизменяемые и изменяемые заимствования</td><td>Во время компиляции</td><td>Можно, если <code>T: Send</code></td></tr>
               <tr><td><code>Rc&lt;T&gt;</code></td><td>Несколько владельцев</td><td>Только неизменяемые заимствования</td><td>Во время компиляции</td><td>Только один поток</td></tr>
               <tr><td><code>RefCell&lt;T&gt;</code></td><td>Один владелец</td><td>Неизменяемые и изменяемые заимствования, даже через <code>&amp;</code></td><td>Во время выполнения (паника при нарушении)</td><td>Только один поток</td></tr>
             </tbody>
@@ -836,7 +836,7 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out</code></pre>
 
-        <p>Сообщение <code>already borrowed</code> (в зависимости от версии — <code>already mutably borrowed: BorrowMutError</code>) означает нарушение правил заимствования в рантайме. Если бы мы попытались сделать то же самое с обычными ссылками, ошибка была бы на этапе компиляции — <code>E0502</code>:</p>
+        <p>Сообщение <code>RefCell already borrowed</code> (в старых версиях Rust — <code>already borrowed: BorrowMutError</code>; при попытке <code>borrow()</code> на фоне активного <code>RefMut</code> — <code>RefCell already mutably borrowed</code>) означает нарушение правил заимствования в рантайме. Если бы мы попытались сделать то же самое с обычными ссылками, ошибка была бы на этапе компиляции — <code>E0502</code>:</p>
 
         <pre data-lang="rust" data-title="обычные ссылки — не скомпилируется"><code>fn main() {
     let mut x = 5;
@@ -926,7 +926,7 @@ c after = Cons(RefCell { value: 4 }, Cons(RefCell { value: 15 }, Nil))</code></p
           <summary>Что произойдёт при выполнении кода, если один <code>RefMut</code> ещё жив, а мы вызываем <code>borrow_mut()</code> второй раз? А если жив <code>Ref</code>?</summary>
           <div class="quiz-body">
             <p class="answer-label">Ответ</p>
-            <p>Компиляция пройдёт, но в рантайме программа паникует: <code>RefCell</code> обнаружит нарушение правила «либо один <code>&amp;mut</code>, либо много <code>&amp;</code>». Сообщение будет вида <code>already mutably borrowed</code> (два <code>borrow_mut</code>) или <code>already borrowed</code> (попытка <code>borrow_mut</code> при активном <code>borrow</code>).</p>
+            <p>Компиляция пройдёт, но в рантайме программа паникует: <code>RefCell</code> обнаружит нарушение правила «либо один <code>&amp;mut</code>, либо много <code>&amp;</code>». Сообщение будет вида <code>RefCell already borrowed</code> или <code>RefCell already mutably borrowed</code> (в старых версиях Rust — <code>already borrowed: BorrowMutError</code>).</p>
           </div>
         </details>
 
@@ -1179,7 +1179,7 @@ leaf strong = 1, weak = 0</code></pre>
             <li><code>RefCell&lt;T&gt;</code> переносит проверку правил заимствования на время выполнения. <code>borrow()</code> и <code>borrow_mut()</code> возвращают <code>Ref&lt;T&gt;</code> и <code>RefMut&lt;T&gt;</code>; нарушение правил даёт панику (<code>already borrowed</code>), а не ошибку компиляции (<code>E0502</code>).</li>
             <li><code>Rc&lt;RefCell&lt;T&gt;&gt;</code> — несколько владельцев и изменяемое общее состояние. Пример: <code>Cons(Rc&lt;RefCell&lt;i32&gt;&gt;, Rc&lt;List&gt;&gt;)</code>, где <code>*value.borrow_mut() += 10</code> меняет значение для всех списков.</li>
             <li><code>Rc</code> + <code>RefCell</code> могут создать цикл ссылок — утечку памяти, которую компилятор не поймает. <code>Rc::downgrade</code> создаёт <code>Weak&lt;T&gt;</code>, не влияющую на удаление; <code>upgrade()</code> возвращает <code>Option&lt;Rc&lt;T&gt;&gt;</code>.</li>
-            <li>В дереве родитель владеет детьми (<code>Vec&lt;Rc&lt;Node&gt;&gt;</code>), а ребёнок ссылается на родителя слабо (<code>RefCell&lt;Weak&lt;Node&gt;&gt;</code>). <code>strong_count</code> и <code>weak_count</code> помогают проверить, что циклов нет. Для потоков <code>Rc</code> и <code>RefCell</code> не подходят — понадобятся <code>Arc</code> и <code>Mutex</code>.</li>
+            <li>В дереве родитель владеет детьми (<code>Vec&lt;Rc&lt;Node&gt;&gt;</code>), а ребёнок ссылается на родителя слабо (<code>RefCell&lt;Weak&lt;Node&gt;&gt;</code>). <code>strong_count</code> и <code>weak_count</code> помогают проверить, что циклов нет. Для общего доступа из нескольких потоков <code>Rc</code> и <code>RefCell</code> не подходят — понадобятся <code>Arc</code> и <code>Mutex</code>.</li>
           </ul>
         </div>
 

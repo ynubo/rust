@@ -717,13 +717,13 @@ setting is Some(5)</code></pre>
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
    Compiling patterns v0.1.0 (/home/ynubo/project/patterns)
 error[E0382]: borrow of partially moved value: `s`
- --&gt; src/main.rs:7:10
+ --&gt; src/main.rs:8:16
   |
-5 |     if let Some(_s) = s {
-  |                  -- value partially moved here
+4 |     if let Some(_s) = s {
+  |                 -- value partially moved here
 ...
-7 |     println!("{s:?}");
-  |               ^ value borrowed here after partial move
+8 |     println!("{s:?}");
+  |                ^ value borrowed here after partial move
   |
   = note: partial move occurs because value has type `String`, which does not implement the `Copy` trait
 
@@ -994,7 +994,7 @@ Found an id in range: 5</code></pre>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
-          <p>Вы разобрались, где живут шаблоны, чем опровержимый шаблон отличается от неопровержимого и как читать любой шаблонный синтаксис — от <code>|</code> и <code>..=</code> до <code>@</code> и match guards. Следующая, двадцатая глава — <strong>«Продвинутые возможности»</strong>: небезопасный Rust (unsafe), небезопасные функции и трейты, сырые указатели, продвинутые трейты и типы, макросы и закономерности, которые связывают всё это воедино. Шаблоны там тоже пригодятся — например, при разборе аргументов в макросах.</p>
+          <p>Вы разобрались, где живут шаблоны, чем опровержимый шаблон отличается от неопровержимого и как читать любой шаблонный синтаксис — от <code>|</code> и <code>..=</code> до <code>@</code> и match guards. Следующая, двадцатая глава — <strong>«Продвинутые возможности»</strong>: небезопасный Rust (unsafe), небезопасные функции и трейты, сырые указатели, продвинутые трейты и типы, функции и замыкания, а также макросы — декларативные и процедурные. Шаблоны там тоже пригодятся — например, при разборе аргументов в макросах.</p>
         </div>
       </article>
 

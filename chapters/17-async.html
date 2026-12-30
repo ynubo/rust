@@ -171,7 +171,9 @@ fn page_title(url: &amp;str) -&gt; impl Future&lt;Output = Option&lt;String&gt;&
 
         <p>Теперь попробуем вызвать <code>page_title</code> из <code>main</code>. Кажется логичным пометить <code>main</code> как <code>async</code>, но так делать нельзя.</p>
 
-        <pre data-lang="rust" data-title="src/main.rs — не скомпилируется"><code>async fn main() {
+        <pre data-lang="rust" data-title="src/main.rs — не скомпилируется"><code>use trpl::Html;
+
+async fn main() {
     let args: Vec&lt;String&gt; = std::env::args().collect();
     let url = &amp;args[1];
     match page_title(url).await {
@@ -189,9 +191,9 @@ async fn page_title(url: &amp;str) -&gt; Option&lt;String&gt; {
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 error[E0752]: `main` function is not allowed to be `async`
- --&gt; src/main.rs:6:1
+ --&gt; src/main.rs:3:1
   |
-6 | async fn main() {
+3 | async fn main() {
   | ^^^^^^^^^^^^^^^ `main` function is not allowed to be `async`</code></pre>
 
         <p>Причина в том, что для выполнения <code>async</code>-кода нужен <strong>рантайм</strong> (runtime) — крейт, который управляет опросом futures и переключением между ними. <code>main</code> — точка входа программы, он может <em>инициализировать</em> рантайм, но сам рантаймом не является. Асинхронный код в Rust не тащит рантайм с собой, в отличие от многих других языков: рантайм выбирает программист.</p>
@@ -417,7 +419,7 @@ received 'future'</code></pre>
         <!-- ============================================================ -->
         <h2 id="neskolko-futures" data-keywords="несколько futures join! trpl::join! join_all trpl::join_all select trpl::select race гонка Either Either::Left Either::Right таймаут timeout yield_now trpl::yield_now starvation голодание кооперативная многозадачность cooperative multitasking Pin Unpin pin! Box&lt;dyn Future&gt; E0277 poll_next порядок завершения">Несколько futures</h2>
 
-        <p>Когда отправителей несколько, <code>trpl::join</code> уже неудобен: он принимает ровно два future. Если число futures известно на этапе компиляции, используют макрос <code>trpl::join!</code> — он ждёт произвольное количество futures. А если futures лежат в коллекции, например в <code>Vec</code>, и их число известно только во время выполнения, пригодится функция <code>trpl::join_all</code>.</p>
+        <p>Когда futures больше двух, <code>trpl::join</code> уже неудобен: он принимает ровно два future. Если число futures известно на этапе компиляции, используют макрос <code>trpl::join!</code> — он ждёт произвольное количество futures. А если futures лежат в коллекции, например в <code>Vec</code>, и их число известно только во время выполнения, пригодится функция <code>trpl::join_all</code>.</p>
 
         <p>Сделаем канал с двумя отправителями: клонируем <code>tx</code> и отправим сообщения из двух <code>async move</code>-блоков с разными задержками. Получатель будет один, а ждать мы будем все три future через <code>trpl::join!</code>.</p>
 
@@ -478,44 +480,120 @@ received 'future'
 received 'for'
 received 'you'</code></pre>
 
-        <p>Теперь представим, что futures хранятся в векторе и их количество выясняется в рантайме. Каждый <code>async</code>-блок компилятор превращает в <em>уникальный</em> тип, даже если все они возвращают <code>()</code>. Положить разные типы в один <code>Vec</code> нельзя, поэтому их упаковывают в трейт-объекты <code>Box&lt;dyn Future&lt;Output = ()&gt;&gt;</code> и передают в <code>trpl::join_all</code>.</p>
+        <p>Теперь представим, что futures хранятся в векторе и их количество выясняется в рантайме. Каждый <code>async</code>-блок компилятор превращает в <em>уникальный</em> тип, даже если все они возвращают <code>()</code>. Положить разные типы в один <code>Vec</code> нельзя. Попробуем упаковать их в трейт-объекты <code>Box&lt;dyn Future&lt;Output = ()&gt;&gt;</code> и передать в <code>trpl::join_all</code> (листинг 17-23).</p>
 
-        <pre data-lang="rust" data-title="src/main.rs — листинг 17-24, исправленный вариант"><code>use std::future::Future;
-use std::pin::pin;
+        <pre data-lang="rust" data-title="src/main.rs — листинг 17-23, не скомпилируется"><code>use std::future::Future;
 use std::time::Duration;
 
 fn main() {
     trpl::block_on(async {
-        let fut1 = pin!(async {
-            trpl::sleep(Duration::from_millis(100)).await;
-            println!("первая future");
-        });
-        let fut2 = pin!(async {
-            trpl::sleep(Duration::from_millis(50)).await;
-            println!("вторая future");
-        });
-        let fut3 = pin!(async {
-            trpl::sleep(Duration::from_millis(150)).await;
-            println!("третья future");
-        });
+        let (tx, mut rx) = trpl::channel();
 
-        let futures: Vec&lt;Pin&lt;&amp;mut dyn Future&lt;Output = ()&gt;&gt;&gt; =
-            vec![fut1, fut2, fut3];
+        let tx1 = tx.clone();
+        let tx1_fut = async move {
+            let vals = vec![
+                String::from("hi"),
+                String::from("from"),
+                String::from("the"),
+                String::from("future"),
+            ];
+
+            for val in vals {
+                tx1.send(val).unwrap();
+                trpl::sleep(Duration::from_secs(1)).await;
+            }
+        };
+
+        let rx_fut = async {
+            while let Some(value) = rx.recv().await {
+                println!("received '{value}'");
+            }
+        };
+
+        let tx_fut = async move {
+            let vals = vec![
+                String::from("more"),
+                String::from("messages"),
+                String::from("for"),
+                String::from("you"),
+            ];
+
+            for val in vals {
+                tx.send(val).unwrap();
+                trpl::sleep(Duration::from_secs(1)).await;
+            }
+        };
+
+        let futures: Vec&lt;Box&lt;dyn Future&lt;Output = ()&gt;&gt;&gt; =
+            vec![Box::new(tx1_fut), Box::new(rx_fut), Box::new(tx_fut)];
 
         trpl::join_all(futures).await;
     });
 }</code></pre>
 
-        <p>Без <code>pin!</code> этот код не компилируется: <code>Box&lt;dyn Future&gt;</code> не реализует <code>Unpin</code>, а <code>join_all</code> требует, чтобы элементы коллекции можно было безопасно перемещать.</p>
+        <p>Этот вариант не компилируется: <code>Box&lt;dyn Future&gt;</code> реализует <code>Future</code>, только если внутренний future реализует <code>Unpin</code>, а futures из <code>async</code>-блоков обычно не <code>Unpin</code>.</p>
 
         <pre data-lang="console" data-title="терминал — фрагмент ошибки"><code>error[E0277]: `dyn Future&lt;Output = ()&gt;` cannot be unpinned
-  --&gt; src/main.rs:48:33
+  --&gt; src/main.rs:46:33
    |
-48 |         trpl::join_all(futures).await;
+46 |         trpl::join_all(futures).await;
    |                                 ^^^^^ the trait `Unpin` is not implemented for `dyn Future&lt;Output = ()&gt;`
    |
    = note: consider using the `pin!` macro
-           consider using `Box::pin` if you need to access the pinned value outside of the current scope</code></pre>
+           consider using `Box::pin` if you need to access the pinned value outside of the current scope
+   = note: required for `Box&lt;dyn Future&lt;Output = ()&gt;&gt;` to implement `Future`</code></pre>
+
+        <p>Исправление — закрепить каждый future с помощью <code>pin!</code> и хранить в векторе <code>Pin&lt;&amp;mut dyn Future&lt;Output = ()&gt;&gt;</code> (листинг 17-24):</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 17-24, исправленный вариант"><code>use std::future::Future;
+use std::pin::{Pin, pin};
+use std::time::Duration;
+
+fn main() {
+    trpl::block_on(async {
+        let (tx, mut rx) = trpl::channel();
+
+        let tx1 = tx.clone();
+        let tx1_fut = pin!(async move {
+            let vals = vec![
+                String::from("hi"),
+                String::from("from"),
+                String::from("the"),
+                String::from("future"),
+            ];
+
+            for val in vals {
+                tx1.send(val).unwrap();
+                trpl::sleep(Duration::from_secs(1)).await;
+            }
+        });
+
+        let rx_fut = pin!(async {
+            while let Some(value) = rx.recv().await {
+                println!("received '{value}'");
+            }
+        });
+
+        let tx_fut = pin!(async move {
+            let vals = vec![
+                String::from("more"),
+                String::from("messages"),
+                String::from("for"),
+                String::from("you"),
+            ];
+
+            for val in vals {
+                tx.send(val).unwrap();
+                trpl::sleep(Duration::from_secs(1)).await;
+            }
+        });
+
+        let futures: Vec&lt;Pin&lt;&amp;mut dyn Future&lt;Output = ()&gt;&gt;&gt; =
+            vec![tx1_fut, rx_fut, tx_fut];
+
+        trpl::join_all(futures).await;
+    });
+}</code></pre>
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Почему нужен Pin</p>
@@ -662,7 +740,7 @@ fn main() {
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Не блокируйте рантайм</p>
-          <p>Блокирующий вызов (<code>thread::sleep</code>, синхронное чтение файла, тяжёлые вычисления) внутри <code>async</code>-кода останавливает всю задачу и все futures в ней. Если без блокировки не обойтись, выносите её в отдельный поток или в <code>spawn_blocking</code> рантайма.</p>
+          <p>Блокирующий вызов (<code>thread::sleep</code>, синхронное чтение файла, тяжёлые вычисления) внутри <code>async</code>-кода останавливает поток, на котором выполняется задача, а вместе с ним — и другие задачи на этом потоке. Если без блокировки не обойтись, выносите её в отдельный поток или в <code>spawn_blocking</code> рантайма.</p>
         </div>
 
         <details class="quiz">
@@ -704,9 +782,9 @@ fn main() {
         <p>Этот код не компилируется: компилятор не находит метод <code>next</code>.</p>
 
         <pre data-lang="console" data-title="терминал"><code>error[E0599]: no method named `next` found for struct `tokio_stream::iter::Iter` in the current scope
-  --&gt; src/main.rs:10:40
+  --&gt; src/main.rs:7:40
    |
-10 |         while let Some(value) = stream.next().await {
+7 |         while let Some(value) = stream.next().await {
    |                                        ^^^^
    |
    = help: items from traits can only be used if the trait is in scope
@@ -832,7 +910,7 @@ pub trait Future {
     fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;Self::Output&gt;;
 }</code></pre>
 
-        <p>Связанный тип <code>Output</code> описывает, во что разрешится future; он аналогичен <code>Item</code> у итератора. Метод <code>poll</code> принимает <code>self</code> в виде <code>Pin&lt;&amp;mut Self&gt;</code>, а также <code>&amp;mut Context</code>, и возвращает <code>Poll&lt;Self::Output&gt;</code>. <code>Context</code> нужен рантайму, чтобы future мог сообщить, когда его снова стоит опросить; прикладному коду об этом обычно думать не приходится.</p>
+        <p>Связанный тип <code>Output</code> описывает, во что разрешится future; он аналогичен <code>Item</code> у итератора. Метод <code>poll</code> принимает <code>self</code> в виде <code>Pin&lt;&amp;mut Self&gt;</code>, а также <code>&amp;mut Context</code>, и возвращает <code>Poll&lt;Self::Output&gt;</code>. <code>Context</code> передаёт future ссылку на <code>Waker</code>, через который тот может сообщить рантайму, когда его снова стоит опросить; прикладному коду об этом обычно думать не приходится.</p>
 
         <pre data-lang="rust" data-title="перечисление Poll"><code>pub enum Poll&lt;T&gt; {
     Ready(T),
@@ -843,7 +921,7 @@ pub trait Future {
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Не опрашивайте готовый future повторно</p>
-          <p>После того как <code>poll</code> вернул <code>Poll::Ready</code>, большинство futures паникуют при повторном опросе. Это похоже на <code>Iterator::next</code> после <code>None</code>. Повторный опрос допустим только для тех futures, которые явно гарантируют такую возможность в документации.</p>
+          <p>После того как <code>poll</code> вернул <code>Poll::Ready</code>, многие futures паникуют при повторном опросе. Это похоже на <code>Iterator::next</code> после <code>None</code>. Повторный опрос допустим только для тех futures, которые явно гарантируют такую возможность в документации.</p>
         </div>
 
         <p>Каждая точка <code>.await</code> становится состоянием невидимой машины состояний. Например, future для <code>page_title</code> можно грубо представить перечислением с вариантами «начало», «ждём ответ на get» и «ждём текст ответа».</p>
@@ -1013,17 +1091,17 @@ fn main() {
 }</code></pre>
 
         <pre data-lang="console" data-title="терминал — типичная ошибка"><code>error: future cannot be sent between threads safely
-  --&gt; src/main.rs:7:31
+  --&gt; src/main.rs:6:31
    |
- 7 |         let handle = trpl::spawn_task(async move {
+ 6 |         let handle = trpl::spawn_task(async move {
    |                               ^^^^^^^^^^^^^^^^^ within this `async` block
    |
    = help: within this `async` block, the trait `Send` is not implemented for `Rc&lt;String&gt;`
 note: required by a bound in `spawn_task`</code></pre>
 
         <div class="callout warn">
-          <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> <code>Rc</code> и <code>RefCell</code> в задачах не пройдут</p>
-          <p>Типы <code>Rc&lt;T&gt;</code> и <code>RefCell&lt;T&gt;</code> не реализуют <code>Send</code> и не предназначены для нескольких потоков. Внутри задач, которые могут выполниться на другом потоке, используйте <code>Arc&lt;T&gt;</code> и <code>Mutex&lt;T&gt;</code> (или <code>RwLock&lt;T&gt;</code>) из главы 16. И помните: <code>Send</code> проверяется на этапе компиляции, так что гонок данных не будет — будет ошибка компиляции.</p>
+          <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> <code>Rc</code> и <code>RefCell</code> в многопоточных задачах</p>
+          <p>Тип <code>Rc&lt;T&gt;</code> не реализует <code>Send</code>, поэтому future с ним не пройдёт проверку для многопоточного <code>spawn</code>. Тип <code>RefCell&lt;T&gt;</code> реализует <code>Send</code> при <code>T: Send</code>, но не реализует <code>Sync</code>: его нельзя безопасно разделять между потоками по ссылке. Для общего изменяемого состояния в задачах используйте <code>Arc&lt;T&gt;</code> и <code>Mutex&lt;T&gt;</code> (или <code>RwLock&lt;T&gt;</code>) из главы 16. И помните: <code>Send</code> проверяется на этапе компиляции, так что гонок данных не будет — будет ошибка компиляции.</p>
         </div>
 
         <div class="table-wrap">
@@ -1134,7 +1212,7 @@ fn main() {
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
-          <p>Вы разобрались с futures, <code>async</code>/<code>await</code>, конкурентным ожиданием, потоками значений, трейтами <code>Future</code> и <code>Stream</code>, а также с задачами и рантаймами. Следующая глава — <strong>«Объектно-ориентированные возможности»</strong>: трейт-объекты и <code>dyn</code>, инкапсуляция, наследование поведения через трейты и паттерн состояния. Тема трейт-объектов пригодится и здесь: вспомните <code>Box&lt;dyn Future&gt;</code> и <code>dyn Fetcher</code>, которым нужна именно динамическая диспетчеризация.</p>
+          <p>Вы разобрались с futures, <code>async</code>/<code>await</code>, конкурентным ожиданием, потоками значений, трейтами <code>Future</code> и <code>Stream</code>, а также с задачами и рантаймами. Следующая глава — <strong>«Объектно-ориентированные возможности»</strong>: трейт-объекты и <code>dyn</code>, инкапсуляция, наследование поведения через трейты и паттерн состояния. Тема трейт-объектов пригодится и здесь: вспомните <code>Box&lt;dyn Future&gt;</code> и <code>Box&lt;dyn Fetcher&gt;</code> (в варианте с <code>async-trait</code>), которым нужна именно динамическая диспетчеризация.</p>
         </div>
       </article>
 

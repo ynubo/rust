@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Глава 22. Приложения — Rust понятно</title>
-  <meta name="description" content="Приложения к Rust простыми словами: ключевые слова, операторы, выводимые трейты, полезные инструменты, издания и переводы книги — с краткими примерами.">
+  <meta name="description" content="Приложения к Rust простыми словами: ключевые слова, операторы и символы, выводимые трейты, полезные инструменты разработки, издания, переводы книги и nightly-сборки — с примерами и таблицами.">
   <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../assets/style.css">
   <script>
@@ -55,11 +55,11 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 22 <span class="dot"></span> 3-е издание <span class="dot"></span> ~35 мин</div>
+          <div class="chapter-kicker">Глава 22 <span class="dot"></span> 3-е издание <span class="dot"></span> ~40 мин</div>
           <h1>Приложения</h1>
-          <p class="lead">Справочник по ключевым словам, операторам, выводимым трейтам, инструментам и изданиям Rust.</p>
+          <p class="lead">Справочник по ключевым словам, операторам, производным трейтам, инструментам разработки, изданиям, переводам книги и nightly-сборкам Rust.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 58 мин чтения</span>
+            <span class="chip">📖 40 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
@@ -68,92 +68,812 @@
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
           <ul>
-            <li>Приложения — это краткий справочник по ключевым словам, операторам, выводимым трейтам, инструментам, изданиям и переводам Rust.</li>
-            <li><strong>Ключевые слова и операторы</strong> определяют синтаксис языка; таблицы помогают быстро вспомнить их назначение и приоритет.</li>
-            <li><strong>Выводимые трейты</strong> (<code>Clone</code>, <code>Copy</code>, <code>Debug</code>, <code>Default</code>, <code>Eq</code>, <code>Hash</code>) реализуются через <code>#[derive(...)]</code>, если поведение подходит типу.</li>
-            <li><strong>Инструменты</strong> <code>cargo</code>, <code>rustfmt</code>, <code>clippy</code>, <code>rustdoc</code> и <code>rustup</code> закрывают сборку, форматирование, проверку, документацию и управление версиями.</li>
-            <li><strong>Издания</strong> задаются в <code>Cargo.toml</code> и меняют правила языка; переводы и сообщество помогают учиться дальше после книги.</li>
+            <li><strong>Приложения A–G</strong> — это справочник, к которому возвращаются по мере работы: ключевые слова, операторы и символы, выводимые трейты, инструменты разработки, издания, переводы и то, как устроены nightly-сборки Rust.</li>
+            <li><strong>Ключевые слова</strong> делятся на используемые сейчас и зарезервированные на будущее; конфликт с ключевым словом решает сырой идентификатор вроде <code>r#match</code>.</li>
+            <li><strong>Операторы и символы</strong> собраны в таблицы: для каждого оператора указано назначение и трейт, через который его можно перегрузить.</li>
+            <li><strong>Выводимые (производные) трейты</strong> — <code>Debug</code>, <code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code>, <code>Ord</code>, <code>Clone</code>, <code>Copy</code>, <code>Hash</code> и <code>Default</code>; их реализует <code>#[derive(...)]</code>.</li>
+            <li><strong>Инструменты</strong> <code>rustfmt</code>, <code>rustfix</code> (<code>cargo fix</code>), Clippy и <code>rust-analyzer</code> отвечают за форматирование, исправление предупреждений, линтинг и поддержку в IDE.</li>
+            <li><strong>Издания</strong> (<code>2015</code>, <code>2018</code>, <code>2021</code>, <code>2024</code>) задаются в <code>Cargo.toml</code>; книга написана в редакции 2024 года.</li>
+            <li><strong>Rust собирается по «поездному» графику</strong>: nightly-сборки выходят каждую ночь, а стабильные релизы — каждые шесть недель; нестабильные возможности доступны только в nightly через feature flags.</li>
           </ul>
         </div>
 
         <!-- ============================================================ -->
-        <h2 id="klyuchevye-slova" data-keywords="keywords Rust let fn match trait impl async move">Ключевые слова</h2>
-        <p>Слова Rust имеют специальное значение. Зарезервированные и строгие ключевые слова нельзя использовать как обычные имена; сырые идентификаторы помогают при необходимости совместимости.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 1.1"><code>fn handle_0_0() {
-    println!("request handled");
+        <h2 id="klyuchevye-slova" data-keywords="keywords ключевые слова Rust as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return Self self static struct super trait true type union unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield r# raw identifiers сырые идентификаторы идентификаторы">Ключевые слова</h2>
+
+        <p>Следующие списки содержат ключевые слова (keywords), которые зарезервированы языком Rust для текущего или будущего использования. Поэтому их нельзя использовать как <em>идентификаторы</em> — имена функций, переменных, параметров, полей структур, модулей, крейтов, констант, макросов, статических значений, атрибутов, типов, трейтов или времён жизни. Исключение — <strong>сырые идентификаторы</strong> (raw identifiers), о которых ниже.</p>
+
+        <h3>Ключевые слова, используемые сейчас</h3>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Ключевое слово</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>as</code></td><td>Приведение примитивных типов, уточнение трейта, к которому относится элемент, или переименование элемента в <code>use</code>.</td></tr>
+            <tr><td><code>async</code></td><td>Вернуть <code>Future</code> вместо блокировки текущего потока.</td></tr>
+            <tr><td><code>await</code></td><td>Приостановить выполнение, пока результат <code>Future</code> не станет готов.</td></tr>
+            <tr><td><code>break</code></td><td>Немедленно выйти из цикла.</td></tr>
+            <tr><td><code>const</code></td><td>Определить константный элемент или константный сырой указатель.</td></tr>
+            <tr><td><code>continue</code></td><td>Перейти к следующей итерации цикла.</td></tr>
+            <tr><td><code>crate</code></td><td>В пути модуля означает корень крейта.</td></tr>
+            <tr><td><code>dyn</code></td><td>Динамическая диспетчеризация для трейт-объекта.</td></tr>
+            <tr><td><code>else</code></td><td>Ветвь по умолчанию для конструкций <code>if</code> и <code>if let</code>.</td></tr>
+            <tr><td><code>enum</code></td><td>Определить перечисление.</td></tr>
+            <tr><td><code>extern</code></td><td>Связать внешнюю функцию или переменную.</td></tr>
+            <tr><td><code>false</code></td><td>Логический литерал «ложь».</td></tr>
+            <tr><td><code>fn</code></td><td>Определить функцию или тип «указатель на функцию».</td></tr>
+            <tr><td><code>for</code></td><td>Перебирать элементы итератора, реализовать трейт или задать ограничение времени жизни высшего ранга (higher-ranked lifetime).</td></tr>
+            <tr><td><code>if</code></td><td>Ветвление по результату условного выражения.</td></tr>
+            <tr><td><code>impl</code></td><td>Реализовать собственные методы или трейт.</td></tr>
+            <tr><td><code>in</code></td><td>Часть синтаксиса цикла <code>for</code>.</td></tr>
+            <tr><td><code>let</code></td><td>Связать переменную.</td></tr>
+            <tr><td><code>loop</code></td><td>Безусловный цикл.</td></tr>
+            <tr><td><code>match</code></td><td>Сопоставить значение с шаблонами.</td></tr>
+            <tr><td><code>mod</code></td><td>Определить модуль.</td></tr>
+            <tr><td><code>move</code></td><td>Заставить замыкание забирать владение всеми захваченными значениями.</td></tr>
+            <tr><td><code>mut</code></td><td>Обозначить изменяемость ссылок, сырых указателей или привязок в шаблонах.</td></tr>
+            <tr><td><code>pub</code></td><td>Обозначить публичную видимость полей структуры, блоков <code>impl</code> или модулей.</td></tr>
+            <tr><td><code>ref</code></td><td>Привязать по ссылке.</td></tr>
+            <tr><td><code>return</code></td><td>Вернуться из функции.</td></tr>
+            <tr><td><code>Self</code></td><td>Псевдоним типа, который определяется или реализуется в текущем контексте.</td></tr>
+            <tr><td><code>self</code></td><td>Получатель метода или текущий модуль.</td></tr>
+            <tr><td><code>static</code></td><td>Глобальная переменная или время жизни, длящееся всю программу.</td></tr>
+            <tr><td><code>struct</code></td><td>Определить структуру.</td></tr>
+            <tr><td><code>super</code></td><td>Родительский модуль текущего модуля.</td></tr>
+            <tr><td><code>trait</code></td><td>Определить трейт.</td></tr>
+            <tr><td><code>true</code></td><td>Логический литерал «истина».</td></tr>
+            <tr><td><code>type</code></td><td>Определить псевдоним типа или ассоциированный тип.</td></tr>
+            <tr><td><code>union</code></td><td>Определить объединение (union); ключевое слово только в объявлении union.</td></tr>
+            <tr><td><code>unsafe</code></td><td>Обозначить небезопасный код, функцию, трейт или реализацию.</td></tr>
+            <tr><td><code>use</code></td><td>Ввести символы в область видимости.</td></tr>
+            <tr><td><code>where</code></td><td>Задать ограничения для типа.</td></tr>
+            <tr><td><code>while</code></td><td>Цикл с условием.</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Ключевые слова, зарезервированные на будущее</h3>
+        <p>Эти слова пока не имеют функциональности, но зарезервированы языком на случай будущего использования:</p>
+        <p><code>abstract</code>, <code>become</code>, <code>box</code>, <code>do</code>, <code>final</code>, <code>gen</code>, <code>macro</code>, <code>override</code>, <code>priv</code>, <code>try</code>, <code>typeof</code>, <code>unsized</code>, <code>virtual</code>, <code>yield</code>.</p>
+
+        <h3>Сырые идентификаторы</h3>
+        <p>Сырые идентификаторы (raw identifiers) позволяют использовать ключевые слова там, где обычно они запрещены. Для этого перед словом ставят префикс <code>r#</code>.</p>
+        <p>Например, <code>match</code> — ключевое слово. Если попробовать назвать функцию <code>match</code>, компилятор выдаст ошибку:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — не скомпилируется"><code>fn match(needle: &amp;str, haystack: &amp;str) -&gt; bool {
+    haystack.contains(needle)
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.2"><code>fn handle_0_1() {
-    println!("request handled");
+
+        <pre data-lang="console" data-title="ошибка компилятора"><code>error: expected identifier, found keyword `match`
+ --&gt; src/main.rs:1:4
+  |
+1 | fn match(needle: &amp;str, haystack: &amp;str) -&gt; bool {
+  |    ^^^^^ expected identifier, found keyword</code></pre>
+
+        <p>Чтобы всё-таки использовать <code>match</code> как имя функции, нужен сырой идентификатор — с префиксом <code>r#</code> и в определении, и в вызове:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs"><code>fn r#match(needle: &amp;str, haystack: &amp;str) -&gt; bool {
+    haystack.contains(needle)
+}
+
+fn main() {
+    assert!(r#match(&quot;foo&quot;, &quot;foobar&quot;));
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.3"><code>fn handle_0_2() {
-    println!("request handled");
+
+        <p>Такой код компилируется без ошибок. Сырые идентификаторы позволяют взять любое слово в качестве имени, даже если оно совпадает с зарезервированным ключевым словом. Это удобно не только для свободного выбора имён, но и для интеграции с программами на других языках, где такие слова ключевыми не являются. Кроме того, сырые идентификаторы помогают работать с библиотеками других изданий Rust: например, <code>try</code> не был ключевым словом в издании 2015, но стал им в 2018, 2021 и 2024 годах. Если вы подключаете библиотеку издания 2015 с функцией <code>try</code>, вызвать её из более нового издания можно как <code>r#try</code>. Подробнее об изданиях — в разделе «Издания».</p>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Когда нужен <code>r#</code></p>
+          <p>Сырой идентификатор — это не переименование и не строка. Это тот же идентификатор, просто с явным указанием, что слово не должно трактоваться как ключевое: <code>r#match</code> и <code>match</code> в старом коде, где <code>match</code> ещё не был ключевым, обозначают одно и то же имя.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Можно ли определить функцию с именем <code>match</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Да, но только через сырой идентификатор: <code>fn r#match(...)</code>. Вызывать её тоже нужно как <code>r#match(...)</code>. Без префикса <code>r#</code> компилятор увидит ключевое слово и выдаст ошибку.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Какие слова зарезервированы на будущее и пока ничего не делают?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Например, <code>abstract</code>, <code>become</code>, <code>box</code>, <code>do</code>, <code>gen</code>, <code>macro</code>, <code>override</code>, <code>priv</code>, <code>try</code>, <code>typeof</code>, <code>unsized</code>, <code>virtual</code>, <code>yield</code>. Их нельзя использовать как обычные идентификаторы.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Зачем может понадобиться <code>r#try</code> при работе с библиотекой издания 2015?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>В издании 2018 и новее <code>try</code> стал ключевым словом, а в библиотеке 2015 года функция с таким именем может существовать. Сырой идентификатор <code>r#try</code> позволяет вызвать её из более нового издания.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="operatory-i-simvoly" data-keywords="operators операторы символы синтаксис перегрузка операторов traits Add Sub Mul Div Rem Neg Not BitAnd BitOr BitXor Shl Shr AddAssign SubAssign MulAssign DivAssign RemAssign BitAndAssign BitOrAssign BitXorAssign ShlAssign ShrAssign PartialEq PartialOrd Deref Index IndexMut диапазоны range оператор вопросы вопросительный знак макросы атрибуты комментарии скобки generics trait bounds пути">Операторы и символы</h2>
+
+        <p>Этот раздел — глоссарий синтаксиса Rust: операторы и другие символы, которые встречаются сами по себе или в контексте путей, обобщений, ограничений трейтов, макросов, атрибутов, комментариев, кортежей и скобок.</p>
+
+        <h3>Операторы (таблица B-1)</h3>
+        <p>Для каждого оператора приведены пример в контексте, краткое объяснение и трейт, через который оператор можно перегрузить. Если ячейка «Перегружаемый трейт» пуста, оператор не перегружается.</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Оператор</th><th>Пример</th><th>Назначение</th><th>Перегружаемый трейт</th></tr></thead>
+          <tbody>
+            <tr><td><code>!</code></td><td><code>ident!(...), ident!{...}, ident![...]</code></td><td>Раскрытие макроса</td><td>—</td></tr>
+            <tr><td><code>!</code></td><td><code>!expr</code></td><td>Побитовое или логическое отрицание</td><td><code>Not</code></td></tr>
+            <tr><td><code>!=</code></td><td><code>expr != expr</code></td><td>Сравнение на неравенство</td><td><code>PartialEq</code></td></tr>
+            <tr><td><code>%</code></td><td><code>expr % expr</code></td><td>Остаток от деления</td><td><code>Rem</code></td></tr>
+            <tr><td><code>%=</code></td><td><code>var %= expr</code></td><td>Остаток от деления с присваиванием</td><td><code>RemAssign</code></td></tr>
+            <tr><td><code>&amp;</code></td><td><code>&amp;expr, &amp;mut expr</code></td><td>Заимствование</td><td>—</td></tr>
+            <tr><td><code>&amp;</code></td><td><code>&amp;type, &amp;mut type, &amp;&#x27;a type, &amp;&#x27;a mut type</code></td><td>Тип заимствованной ссылки</td><td>—</td></tr>
+            <tr><td><code>&amp;</code></td><td><code>expr &amp; expr</code></td><td>Побитовое И</td><td><code>BitAnd</code></td></tr>
+            <tr><td><code>&amp;=</code></td><td><code>var &amp;= expr</code></td><td>Побитовое И с присваиванием</td><td><code>BitAndAssign</code></td></tr>
+            <tr><td><code>&amp;&amp;</code></td><td><code>expr &amp;&amp; expr</code></td><td>Логическое И с коротким замыканием</td><td>—</td></tr>
+            <tr><td><code>*</code></td><td><code>expr * expr</code></td><td>Умножение</td><td><code>Mul</code></td></tr>
+            <tr><td><code>*=</code></td><td><code>var *= expr</code></td><td>Умножение с присваиванием</td><td><code>MulAssign</code></td></tr>
+            <tr><td><code>*</code></td><td><code>*expr</code></td><td>Разыменование</td><td><code>Deref</code></td></tr>
+            <tr><td><code>*</code></td><td><code>*const type, *mut type</code></td><td>Сырой указатель</td><td>—</td></tr>
+            <tr><td><code>+</code></td><td><code>trait + trait, &#x27;a + trait</code></td><td>Составное ограничение типа</td><td>—</td></tr>
+            <tr><td><code>+</code></td><td><code>expr + expr</code></td><td>Сложение</td><td><code>Add</code></td></tr>
+            <tr><td><code>+=</code></td><td><code>var += expr</code></td><td>Сложение с присваиванием</td><td><code>AddAssign</code></td></tr>
+            <tr><td><code>,</code></td><td><code>expr, expr</code></td><td>Разделитель аргументов и элементов</td><td>—</td></tr>
+            <tr><td><code>-</code></td><td><code>- expr</code></td><td>Арифметическое отрицание</td><td><code>Neg</code></td></tr>
+            <tr><td><code>-</code></td><td><code>expr - expr</code></td><td>Вычитание</td><td><code>Sub</code></td></tr>
+            <tr><td><code>-=</code></td><td><code>var -= expr</code></td><td>Вычитание с присваиванием</td><td><code>SubAssign</code></td></tr>
+            <tr><td><code>-&gt;</code></td><td><code>fn(...) -&gt; type, |…| -&gt; type</code></td><td>Возвращаемый тип функции и замыкания</td><td>—</td></tr>
+            <tr><td><code>.</code></td><td><code>expr.ident</code></td><td>Доступ к полю</td><td>—</td></tr>
+            <tr><td><code>.</code></td><td><code>expr.ident(expr, ...)</code></td><td>Вызов метода</td><td>—</td></tr>
+            <tr><td><code>.</code></td><td><code>expr.0, expr.1 и так далее</code></td><td>Индексация кортежа</td><td>—</td></tr>
+            <tr><td><code>..</code></td><td><code>.., expr.., ..expr, expr..expr</code></td><td>Литерал полуоткрытого диапазона (правая граница не включена)</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>..=</code></td><td><code>..=expr, expr..=expr</code></td><td>Литерал закрытого диапазона (правая граница включена)</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>..</code></td><td><code>..expr</code></td><td>Синтаксис обновления структуры</td><td>—</td></tr>
+            <tr><td><code>..</code></td><td><code>variant(x, ..), struct_type { x, .. }</code></td><td>Привязка шаблона «и остальное»</td><td>—</td></tr>
+            <tr><td><code>...</code></td><td><code>expr...expr</code></td><td>(Устарело, используйте ..=) В шаблоне: включающий диапазон</td><td>—</td></tr>
+            <tr><td><code>/</code></td><td><code>expr / expr</code></td><td>Деление</td><td><code>Div</code></td></tr>
+            <tr><td><code>/=</code></td><td><code>var /= expr</code></td><td>Деление с присваиванием</td><td><code>DivAssign</code></td></tr>
+            <tr><td><code>:</code></td><td><code>pat: type, ident: type</code></td><td>Ограничения</td><td>—</td></tr>
+            <tr><td><code>:</code></td><td><code>ident: expr</code></td><td>Инициализатор поля структуры</td><td>—</td></tr>
+            <tr><td><code>:</code></td><td><code>&#x27;a: loop {...}</code></td><td>Метка цикла</td><td>—</td></tr>
+            <tr><td><code>;</code></td><td><code>expr;</code></td><td>Завершение выражения или элемента</td><td>—</td></tr>
+            <tr><td><code>;</code></td><td><code>[...; len]</code></td><td>Часть синтаксиса массива фиксированного размера</td><td>—</td></tr>
+            <tr><td><code>&lt;&lt;</code></td><td><code>expr &lt;&lt; expr</code></td><td>Сдвиг влево</td><td><code>Shl</code></td></tr>
+            <tr><td><code>&lt;&lt;=</code></td><td><code>var &lt;&lt;= expr</code></td><td>Сдвиг влево с присваиванием</td><td><code>ShlAssign</code></td></tr>
+            <tr><td><code>&lt;</code></td><td><code>expr &lt; expr</code></td><td>Сравнение «меньше»</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>&lt;=</code></td><td><code>expr &lt;= expr</code></td><td>Сравнение «меньше или равно»</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>=</code></td><td><code>var = expr, ident = type</code></td><td>Присваивание / эквивалентность</td><td>—</td></tr>
+            <tr><td><code>==</code></td><td><code>expr == expr</code></td><td>Сравнение на равенство</td><td><code>PartialEq</code></td></tr>
+            <tr><td><code>=&gt;</code></td><td><code>pat =&gt; expr</code></td><td>Часть ветви <code>match</code></td><td>—</td></tr>
+            <tr><td><code>&gt;</code></td><td><code>expr &gt; expr</code></td><td>Сравнение «больше»</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>&gt;=</code></td><td><code>expr &gt;= expr</code></td><td>Сравнение «больше или равно»</td><td><code>PartialOrd</code></td></tr>
+            <tr><td><code>&gt;&gt;</code></td><td><code>expr &gt;&gt; expr</code></td><td>Сдвиг вправо</td><td><code>Shr</code></td></tr>
+            <tr><td><code>&gt;&gt;=</code></td><td><code>var &gt;&gt;= expr</code></td><td>Сдвиг вправо с присваиванием</td><td><code>ShrAssign</code></td></tr>
+            <tr><td><code>@</code></td><td><code>ident @ pat</code></td><td>Привязка в шаблоне</td><td>—</td></tr>
+            <tr><td><code>^</code></td><td><code>expr ^ expr</code></td><td>Побитовое исключающее ИЛИ</td><td><code>BitXor</code></td></tr>
+            <tr><td><code>^=</code></td><td><code>var ^= expr</code></td><td>Побитовое исключающее ИЛИ с присваиванием</td><td><code>BitXorAssign</code></td></tr>
+            <tr><td><code>|</code></td><td><code>pat | pat</code></td><td>Альтернативы в шаблоне</td><td>—</td></tr>
+            <tr><td><code>|</code></td><td><code>expr | expr</code></td><td>Побитовое ИЛИ</td><td><code>BitOr</code></td></tr>
+            <tr><td><code>|=</code></td><td><code>var |= expr</code></td><td>Побитовое ИЛИ с присваиванием</td><td><code>BitOrAssign</code></td></tr>
+            <tr><td><code>||</code></td><td><code>expr || expr</code></td><td>Логическое ИЛИ с коротким замыканием</td><td>—</td></tr>
+            <tr><td><code>?</code></td><td><code>expr?</code></td><td>Распространение ошибки</td><td>—</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Символы, не являющиеся операторами</h3>
+        <p>Следующие таблицы содержат символы, которые не работают как операторы, то есть не ведут себя как вызов функции или метода.</p>
+
+        <h4>Отдельные символы (таблица B-2)</h4>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>&#x27;ident</code></td><td>Именованное время жизни или метка цикла</td></tr>
+            <tr><td><code>Цифры, за которыми сразу следуют u8, i32, f64, usize и так далее</code></td><td>Числовой литерал конкретного типа</td></tr>
+            <tr><td><code>&quot;...&quot;</code></td><td>Строковый литерал</td></tr>
+            <tr><td><code>r&quot;...&quot;, r#&quot;...&quot;#, r##&quot;...&quot;## и так далее</code></td><td>Сырой строковый литерал; управляющие последовательности не обрабатываются</td></tr>
+            <tr><td><code>b&quot;...&quot;</code></td><td>Байтовый строковый литерал; создаёт массив байтов вместо строки</td></tr>
+            <tr><td><code>br&quot;...&quot;, br#&quot;...&quot;#, br##&quot;...&quot;## и так далее</code></td><td>Сырой байтовый строковый литерал; сочетание сырого и байтового строкового литерала</td></tr>
+            <tr><td><code>&#x27;...&#x27;</code></td><td>Символьный литерал</td></tr>
+            <tr><td><code>b&#x27;...&#x27;</code></td><td>ASCII-байтовый литерал</td></tr>
+            <tr><td><code>|…| expr</code></td><td>Замыкание</td></tr>
+            <tr><td><code>!</code></td><td>Нижний тип, который никогда не имеет значения, для функций, не возвращающих управление</td></tr>
+            <tr><td><code>_</code></td><td>Привязка в шаблоне «игнорировать»; также используется для читаемости числовых литералов</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Синтаксис путей (таблица B-3)</h4>
+        <p>Символы, которые встречаются в путях к элементам через иерархию модулей.</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>ident::ident</code></td><td>Путь через пространство имён</td></tr>
+            <tr><td><code>::path</code></td><td>Путь относительно корня крейта (то есть явно абсолютный путь)</td></tr>
+            <tr><td><code>self::path</code></td><td>Путь относительно текущего модуля (то есть явно относительный путь)</td></tr>
+            <tr><td><code>super::path</code></td><td>Путь относительно родителя текущего модуля</td></tr>
+            <tr><td><code>type::ident, &lt;type as trait&gt;::ident</code></td><td>Ассоциированные константы, функции и типы</td></tr>
+            <tr><td><code>&lt;type&gt;::...</code></td><td>Ассоциированный элемент типа, который нельзя назвать напрямую (например, <code>&lt;&amp;T&gt;::...</code>, <code>&lt;[T]&gt;::...</code> и так далее)</td></tr>
+            <tr><td><code>trait::method(...)</code></td><td>Уточнение вызова метода по имени трейта, который его определяет</td></tr>
+            <tr><td><code>type::method(...)</code></td><td>Уточнение вызова метода по имени типа, для которого он определён</td></tr>
+            <tr><td><code>&lt;type as trait&gt;::method(...)</code></td><td>Уточнение вызова метода одновременно по трейту и типу</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Обобщения (таблица B-4)</h4>
+        <p>Символы в контексте обобщённых параметров типа.</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>path&lt;...&gt;</code></td><td>Задаёт параметры обобщённого типа в типе (например, <code>Vec&lt;u8&gt;</code>)</td></tr>
+            <tr><td><code>path::&lt;...&gt;, method::&lt;...&gt;</code></td><td>Задаёт параметры обобщённого типа, функции или метода в выражении; часто называется turbofish (например, <code>&quot;42&quot;.parse::&lt;i32&gt;()</code>)</td></tr>
+            <tr><td><code>fn ident&lt;...&gt; ...</code></td><td>Определение обобщённой функции</td></tr>
+            <tr><td><code>struct ident&lt;...&gt; ...</code></td><td>Определение обобщённой структуры</td></tr>
+            <tr><td><code>enum ident&lt;...&gt; ...</code></td><td>Определение обобщённого перечисления</td></tr>
+            <tr><td><code>impl&lt;...&gt; ...</code></td><td>Определение обобщённой реализации</td></tr>
+            <tr><td><code>for&lt;...&gt; type</code></td><td>Ограничения времени жизни высшего ранга</td></tr>
+            <tr><td><code>type&lt;ident=type&gt;</code></td><td>Обобщённый тип, у которого один или несколько ассоциированных типов имеют конкретные значения (например, <code>Iterator&lt;Item=T&gt;</code>)</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Ограничения трейтов (таблица B-5)</h4>
+        <p>Символы, которые ограничивают обобщённые параметры типа с помощью трейтов и времён жизни.</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>T: U</code></td><td>Обобщённый параметр T ограничен типами, реализующими U</td></tr>
+            <tr><td><code>T: &#x27;a</code></td><td>Обобщённый тип T должен пережить время жизни 'a (то есть тип не может транзитивно содержать ссылки с временем жизни короче 'a)</td></tr>
+            <tr><td><code>T: &#x27;static</code></td><td>Обобщённый тип T не содержит заимствованных ссылок, кроме 'static</td></tr>
+            <tr><td><code>&#x27;b: &#x27;a</code></td><td>Время жизни 'b должно пережить время жизни 'a</td></tr>
+            <tr><td><code>T: ?Sized</code></td><td>Разрешает обобщённому параметру типа быть динамически размерным типом</td></tr>
+            <tr><td><code>&#x27;a + trait, trait + trait</code></td><td>Составное ограничение типа</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Макросы и атрибуты (таблица B-6)</h4>
+        <p>Символы в контексте вызова или определения макросов и атрибутов на элементе.</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>#[meta]</code></td><td>Внешний атрибут</td></tr>
+            <tr><td><code>#![meta]</code></td><td>Внутренний атрибут</td></tr>
+            <tr><td><code>$ident</code></td><td>Подстановка в макросе</td></tr>
+            <tr><td><code>$ident:kind</code></td><td>Метапеременная макроса</td></tr>
+            <tr><td><code>$(...)...</code></td><td>Повторение в макросе</td></tr>
+            <tr><td><code>ident!(...), ident!{...}, ident![...]</code></td><td>Вызов макроса</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Комментарии (таблица B-7)</h4>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>//</code></td><td>Строчный комментарий</td></tr>
+            <tr><td><code>//!</code></td><td>Внутренний строчный комментарий документации</td></tr>
+            <tr><td><code>///</code></td><td>Внешний строчный комментарий документации</td></tr>
+            <tr><td><code>/*...*/</code></td><td>Блочный комментарий</td></tr>
+            <tr><td><code>/*!...*/</code></td><td>Внутренний блочный комментарий документации</td></tr>
+            <tr><td><code>/**...*/</code></td><td>Внешний блочный комментарий документации</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Круглые скобки (таблица B-8)</h4>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Символ</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>()</code></td><td>Пустой кортеж (он же unit) — и литерал, и тип</td></tr>
+            <tr><td><code>(expr)</code></td><td>Выражение в скобках</td></tr>
+            <tr><td><code>(expr,)</code></td><td>Одноэлементный кортеж-выражение</td></tr>
+            <tr><td><code>(type,)</code></td><td>Одноэлементный кортеж-тип</td></tr>
+            <tr><td><code>(expr, ...)</code></td><td>Кортеж-выражение</td></tr>
+            <tr><td><code>(type, ...)</code></td><td>Кортеж-тип</td></tr>
+            <tr><td><code>expr(expr, ...)</code></td><td>Вызов функции; также инициализация кортежных структур и вариантов кортежных перечислений</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Фигурные скобки (таблица B-9)</h4>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Контекст</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>{...}</code></td><td>Блочное выражение</td></tr>
+            <tr><td><code>Type {...}</code></td><td>Литерал структуры</td></tr>
+          </tbody>
+        </table></div>
+
+        <h4>Квадратные скобки (таблица B-10)</h4>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Контекст</th><th>Назначение</th></tr></thead>
+          <tbody>
+            <tr><td><code>[...]</code></td><td>Литерал массива</td></tr>
+            <tr><td><code>[expr; len]</code></td><td>Литерал массива из len копий expr</td></tr>
+            <tr><td><code>[type; len]</code></td><td>Тип массива из len экземпляров type</td></tr>
+            <tr><td><code>expr[expr]</code></td><td>Индексация коллекции; перегружается через Index, IndexMut</td></tr>
+            <tr><td><code>expr[..], expr[a..], expr[..b], expr[a..b]</code></td><td>Индексация коллекции, имитирующая срез, с использованием Range, RangeFrom, RangeTo или RangeFull в роли «индекса»</td></tr>
+          </tbody>
+        </table></div>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Перегрузка операторов — это трейты</p>
+          <p>Перегружаемый оператор — синтаксический сахар для метода трейта из <code>std::ops</code> или <code>std::cmp</code>. Например, <code>a + b</code> вызывает <code>Add::add(a, b)</code>, а сравнение <code>a &lt; b</code> опирается на <code>PartialOrd</code>. Если реализовать соответствующий трейт для своего типа, оператор начнёт работать и с ним.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Какой трейт нужно реализовать, чтобы оператор <code>+</code> работал для вашего типа?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Трейт <code>std::ops::Add</code>. Для <code>+=</code> понадобится <code>AddAssign</code>, для <code>-</code> — <code>Sub</code> и так далее по таблице B-1.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Чем <code>..</code> отличается от <code>..=</code> в диапазонах?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>..</code> задаёт полуоткрытый диапазон, правая граница не включается; <code>..=</code> — закрытый диапазон, правая граница включается. Оба диапазона связаны с <code>PartialOrd</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Чем <code>::path</code> отличается от <code>self::path</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>::path</code> — путь от корня крейта (абсолютный), а <code>self::path</code> — путь от текущего модуля (относительный). <code>super::path</code> ведёт к родительскому модулю.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>В чём разница между <code>#[meta]</code> и <code>#![meta]</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>#[meta]</code> — внешний атрибут, он применяется к следующему элементу; <code>#![meta]</code> — внутренний атрибут, он применяется ко всему содержащему элементу, например модулю или крейту.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="vyvodimye-trejty" data-keywords="derive derivable traits производные трейты выводимые трейты Debug PartialEq Eq PartialOrd Ord Clone Copy Hash Default derive(...) :? assert_eq! partial_cmp cmp Ordering NaN HashMap BTreeSet to_vec unwrap_or_default Default::default struct update syntax Display">Выводимые трейты</h2>
+
+        <p>В разных главах книги уже встречался атрибут <code>derive</code>, который можно применять к определению структуры или перечисления. Он генерирует код, реализующий указанный трейт со стандартным поведением для типа, к которому применён <code>#[derive(...)]</code>. Эти трейты также называют <strong>производными</strong> (derivable traits).</p>
+
+        <p>Ниже — справочник всех трейтов стандартной библиотеки, доступных через <code>derive</code>. Для каждого описано, какие операторы и методы он включает, что именно делает сгенерированная реализация, что говорит о типе реализация трейта, когда её разрешено или нельзя выводить и в каких операциях трейт требуется. Если нужно другое поведение, посмотрите документацию стандартной библиотеки и реализуйте трейт вручную.</p>
+
+        <p>Это только те трейты стандартной библиотеки, у которых есть разумное поведение по умолчанию. Например, <code>Display</code> вывести нельзя: форматирование для конечного пользователя зависит от смысла типа, и компилятор не может решить за вас, какие части типа показывать, какие важны и какой формат уместен. Список выводимых трейтов также не закрыт: библиотеки могут реализовать <code>derive</code> для собственных трейтов через процедурные макросы (см. главу 20).</p>
+
+        <div class="table-wrap"><table>
+          <thead><tr><th>Трейт</th><th>Что включает</th><th>Основное требование</th></tr></thead>
+          <tbody>
+            <tr><td><code>Debug</code></td><td>Форматирование <code>{:?}</code> для отладки; нужен <code>assert_eq!</code></td><td>Все поля/части реализуют <code>Debug</code></td></tr>
+            <tr><td><code>PartialEq</code></td><td>Сравнение <code>==</code> и <code>!=</code>, метод <code>eq</code></td><td>Все поля реализуют <code>PartialEq</code></td></tr>
+            <tr><td><code>Eq</code></td><td>Маркер рефлексивного равенства (методов нет)</td><td>Тип реализует <code>PartialEq</code>; не подходит для <code>f32</code>/<code>f64</code></td></tr>
+            <tr><td><code>PartialOrd</code></td><td>Сравнения <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code>, <code>&gt;=</code>, <code>partial_cmp</code></td><td>Тип реализует <code>PartialEq</code></td></tr>
+            <tr><td><code>Ord</code></td><td>Полный порядок, метод <code>cmp</code></td><td>Тип реализует <code>PartialOrd</code> и <code>Eq</code></td></tr>
+            <tr><td><code>Clone</code></td><td>Явное глубокое копирование, метод <code>clone</code></td><td>Все поля реализуют <code>Clone</code></td></tr>
+            <tr><td><code>Copy</code></td><td>Побитовое копирование значений на стеке</td><td>Все поля реализуют <code>Copy</code>; тип также реализует <code>Clone</code></td></tr>
+            <tr><td><code>Hash</code></td><td>Хеширование значения в значение фиксированного размера</td><td>Все поля реализуют <code>Hash</code></td></tr>
+            <tr><td><code>Default</code></td><td>Создание значения по умолчанию, <code>default</code></td><td>Все поля реализуют <code>Default</code></td></tr>
+          </tbody>
+        </table></div>
+
+        <h3>Debug: вывод для программиста</h3>
+        <p>Трейт <code>Debug</code> включает отладочное форматирование в строках формата — с помощью <code>:?</code> внутри заполнителя <code>{}</code>. Он позволяет печатать экземпляры типа для отладки, чтобы вы и другие программисты могли исследовать значение в определённый момент выполнения программы.</p>
+        <p><code>Debug</code> обязателен, например, для макроса <code>assert_eq!</code>: если проверка равенства не прошла, макрос печатает значения аргументов, чтобы было видно, почему они не равны.</p>
+
+        <h3>PartialEq и Eq: сравнение на равенство</h3>
+        <p><code>PartialEq</code> позволяет сравнивать экземпляры типа на равенство и включает операторы <code>==</code> и <code>!=</code>. Вывод <code>PartialEq</code> реализует метод <code>eq</code>. Для структур два экземпляра равны, только если равны все их поля; для перечислений каждый вариант равен сам себе и не равен другим вариантам. <code>PartialEq</code> нужен, например, для <code>assert_eq!</code>.</p>
+        <p><code>Eq</code> не имеет методов. Его смысл — сигнализировать, что каждое значение типа равно само себе. <code>Eq</code> можно применять только к типам, реализующим <code>PartialEq</code>, но не все типы с <code>PartialEq</code> могут реализовать <code>Eq</code>: например, числа с плавающей точкой, где <code>NaN</code> не равно самому себе. <code>Eq</code> требуется, например, для ключей <code>HashMap&lt;K, V&gt;</code> — хеш-таблица должна уметь определять, одинаковы ли два ключа.</p>
+
+        <h3>PartialOrd и Ord: сравнение порядка</h3>
+        <p><code>PartialOrd</code> позволяет сравнивать экземпляры для сортировки. Тип с <code>PartialOrd</code> можно использовать с операторами <code>&lt;</code>, <code>&gt;</code>, <code>&lt;=</code> и <code>&gt;=</code>; применять его можно только к типам, реализующим <code>PartialEq</code>. Вывод <code>PartialOrd</code> реализует <code>partial_cmp</code>, возвращающий <code>Option&lt;Ordering&gt;</code>; результатом будет <code>None</code>, когда значения не образуют порядок. Пример — <code>NaN</code>: сравнение с ним даёт <code>None</code>. Для структур <code>PartialOrd</code> сравнивает поля по очереди в порядке их объявления; для перечислений варианты, объявленные раньше, считаются меньше объявленных позже. <code>PartialOrd</code> нужен, например, для метода <code>gen_range</code> из крейта <code>rand</code>.</p>
+        <p><code>Ord</code> гарантирует, что для любых двух значений типа существует допустимый порядок. Он реализует метод <code>cmp</code>, возвращающий <code>Ordering</code>, а не <code>Option&lt;Ordering&gt;</code>, потому что порядок всегда определён. <code>Ord</code> можно применять только к типам, реализующим <code>PartialOrd</code> и <code>Eq</code> (а <code>Eq</code> требует <code>PartialEq</code>). Для структур и перечислений выведенный <code>cmp</code> ведёт себя так же, как <code>partial_cmp</code> у <code>PartialOrd</code>. <code>Ord</code> нужен, например, для хранения значений в <code>BTreeSet&lt;T&gt;</code>.</p>
+
+        <h3>Clone и Copy: дублирование значений</h3>
+        <p><code>Clone</code> позволяет явно создать глубокую копию значения; копирование может выполнять произвольный код и копировать данные из кучи (подробнее — в главе 4). Вывод <code>Clone</code> реализует метод <code>clone</code>, который для всего типа вызывает <code>clone</code> у каждой его части, поэтому все поля и значения типа тоже должны реализовывать <code>Clone</code>. <code>Clone</code> нужен, например, при вызове <code>to_vec</code> на срезе: срез не владеет элементами, а возвращаемый вектор должен ими владеть, поэтому <code>to_vec</code> вызывает <code>clone</code> для каждого элемента.</p>
+        <p><code>Copy</code> позволяет дублировать значение простым копированием битов на стеке, без произвольного кода. Трейт <code>Copy</code> не определяет методов — чтобы их нельзя было перегрузить и нарушить предположение об отсутствии произвольного кода при копировании. Выводить <code>Copy</code> можно для типа, все части которого реализуют <code>Copy</code>; такой тип обязан также реализовывать <code>Clone</code>, поскольку у <code>Copy</code> есть тривиальная реализация <code>Clone</code>. <code>Copy</code> требуется редко, но даёт оптимизации и избавляет от явного <code>clone</code>. Всё, что возможно с <code>Copy</code>, возможно и с <code>Clone</code>, но код может работать медленнее.</p>
+
+        <h3>Hash: отображение значения в значение фиксированного размера</h3>
+        <p><code>Hash</code> позволяет взять экземпляр типа произвольного размера и с помощью хеш-функции отобразить его в значение фиксированного размера. Вывод <code>Hash</code> реализует метод <code>hash</code>, комбинируя результаты вызова <code>hash</code> для каждой части типа; значит, все поля должны реализовывать <code>Hash</code>. <code>Hash</code> нужен, например, для ключей <code>HashMap&lt;K, V&gt;</code>.</p>
+
+        <h3>Default: значения по умолчанию</h3>
+        <p><code>Default</code> позволяет создать значение типа по умолчанию. Вывод <code>Default</code> реализует функцию <code>default</code>, вызывающую <code>default</code> для каждой части типа, поэтому все поля должны реализовывать <code>Default</code>. <code>Default::default</code> часто используют вместе с синтаксисом обновления структуры: настроить несколько полей, а остальные взять из <code>..Default::default()</code>. <code>Default</code> также нужен для метода <code>unwrap_or_default</code> у <code>Option&lt;T&gt;</code>: если значение равно <code>None</code>, метод вернёт результат <code>Default::default</code> для <code>T</code>.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — выводим несколько трейтов сразу"><code>#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let a = Point { x: 2, y: 3 };
+    let b = Point::default();
+    println!(&quot;{a:?} и {b:?}&quot;);
+    assert_eq!(a, a.clone());
+    assert!(a &gt; b);
 }</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Ключевые слова»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Ключевые слова»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="operatory-i-simvoly" data-keywords="operators arithmetic comparison borrow range">Операторы и символы</h2>
-        <p>Операторы выражают вычисления, сравнения, заимствования, диапазоны и управление потоком. Приоритет и ассоциативность определяют разбор выражения.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 2.1"><code>fn handle_1_0() {
-    println!("request handled");
+
+        <div class="callout warn">
+          <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> derive требует, чтобы трейт поддерживали все поля</p>
+          <p><code>#[derive(Debug)]</code> не сработает, если хотя бы одно поле не реализует <code>Debug</code>; то же касается остальных выводимых трейтов. Кроме того, <code>Copy</code> требует <code>Clone</code>, <code>Eq</code> требует <code>PartialEq</code>, а <code>Ord</code> — <code>PartialOrd</code> и <code>Eq</code>. Для типов с <code>f32</code>/<code>f64</code> <code>Eq</code> и <code>Ord</code> вывести нельзя из-за <code>NaN</code>.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Почему для типа с полем <code>f64</code> нельзя вывести <code>Eq</code> и <code>Ord</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что <code>f64</code> реализует <code>PartialEq</code> и <code>PartialOrd</code>, но не <code>Eq</code> и <code>Ord</code>: значение <code>NaN</code> не равно самому себе, поэтому полный порядок и рефлексивное равенство для всех значений не выполняются.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Каких трейтов достаточно, чтобы тип можно было использовать как ключ <code>HashMap</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Нужны <code>Eq</code> и <code>Hash</code> (а <code>Eq</code> требует <code>PartialEq</code>). Для ключей <code>BTreeSet</code> или <code>BTreeMap</code> нужен <code>Ord</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Можно ли вывести <code>Display</code> через <code>#[derive(...)]</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Нет. <code>Display</code> не входит в список выводимых трейтов стандартной библиотеки: формат вывода для пользователя зависит от смысла типа, поэтому его реализуют вручную.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Что нужно, чтобы вывести <code>Copy</code> для структуры?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Все поля структуры должны реализовывать <code>Copy</code>, а сама структура должна реализовывать <code>Clone</code> — обычно <code>#[derive(Copy, Clone)]</code>.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="poleznye-instrumenty" data-keywords="rustfmt cargo fmt rustfix cargo fix Clippy cargo clippy lints линтер rust-analyzer LSP IDE автоматическое форматирование исправление предупреждений предупреждения компилятора редактор кода автодополнение">Полезные инструменты</h2>
+
+        <p>Проект Rust предоставляет несколько инструментов, которые делают разработку удобнее: автоматическое форматирование, быстрое исправление предупреждений, линтер и интеграцию с IDE.</p>
+
+        <h3>Автоматическое форматирование с rustfmt</h3>
+        <p><code>rustfmt</code> переформатирует код по общепринятому стилю сообщества. Многие командные проекты используют его, чтобы не спорить о стиле: все просто форматируют код одним инструментом. <code>rustfmt</code> входит в стандартную установку Rust, поэтому программы <code>rustfmt</code> и <code>cargo-fmt</code> уже должны быть в системе. Они соотносятся так же, как <code>rustc</code> и <code>cargo</code>: <code>rustfmt</code> даёт более тонкий контроль, а <code>cargo-fmt</code> учитывает соглашения проекта Cargo. Чтобы отформатировать проект Cargo, выполните:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cargo fmt</code></pre>
+
+        <p>Команда переформатирует весь код Rust в текущем крейте. Меняется только стиль, не семантика кода. Подробности — в документации <code>rustfmt</code>.</p>
+
+        <h3>Исправление кода с rustfix</h3>
+        <p><code>rustfix</code> также входит в установку Rust и умеет автоматически исправлять предупреждения компилятора, если у проблемы есть однозначный способ исправления. Например, в таком коде переменная объявлена изменяемой, но никогда не изменяется:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut x = 42;
+    println!(&quot;{x}&quot;);
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.2"><code>fn handle_1_1() {
-    println!("request handled");
+
+        <p>Rust предупредит об этом:</p>
+
+        <pre data-lang="console" data-title="предупреждение компилятора"><code>$ cargo build
+warning: variable does not need to be mutable
+ --&gt; src/main.rs:2:9
+  |
+2 |     let mut x = 42;
+  |         ----^
+  |         |
+  |         help: remove this `mut`
+  |
+  = note: `#[warn(unused_mut)]` on by default</code></pre>
+
+        <p>Предупреждение предлагает убрать <code>mut</code>. Применить подсказку автоматически можно командой <code>cargo fix</code>:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cargo fix
+    Checking myprogram v0.1.0
+     Fixing src/main.rs (1 fix)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.59s</code></pre>
+
+        <p>После этого в <code>src/main.rs</code> останется <code>let x = 42;</code>, переменная станет неизменяемой, и предупреждение исчезнет. Команду <code>cargo fix</code> также используют для перехода между изданиями Rust (см. раздел «Издания»).</p>
+
+        <h3>Больше проверок с Clippy</h3>
+        <p><code>Clippy</code> — набор линтов (lints), которые анализируют код, помогают поймать типичные ошибки и улучшить его. Clippy входит в стандартную установку Rust. Запустить проверки в проекте Cargo:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cargo clippy</code></pre>
+
+        <p>Например, если написать приближение математической константы вроде π:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 3.1415;
+    let r = 8.0;
+    println!(&quot;the area of the circle is {}&quot;, x * r * r);
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.3"><code>fn handle_1_2() {
-    println!("request handled");
+
+        <p><code>cargo clippy</code> сообщит о неточной константе:</p>
+
+        <pre data-lang="console" data-title="вывод Clippy"><code>error: approximate value of `f{32, 64}::consts::PI` found
+ --&gt; src/main.rs:2:13
+  |
+2 |     let x = 3.1415;
+  |             ^^^^^^
+  |
+  = note: `#[deny(clippy::approx_constant)]` on by default
+  = help: consider using the constant directly</code></pre>
+
+        <p>В стандартной библиотеке уже есть более точная константа <code>PI</code>, и программа станет корректнее, если использовать её:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = std::f64::consts::PI;
+    let r = 8.0;
+    println!(&quot;the area of the circle is {}&quot;, x * r * r);
 }</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Операторы и символы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Операторы и символы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="vyvodimye-trejty" data-keywords="derive Clone Copy Debug Default Eq Hash">Выводимые трейты</h2>
-        <p>Атрибут derive автоматически реализует распространённые трейты. Выбирайте только те, чей контракт действительно выполняет тип.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 3.1"><code>fn handle_2_0() {
-    println!("request handled");
-}</code></pre>
-        <pre data-lang="rust" data-title="пример 3.2"><code>fn handle_2_1() {
-    println!("request handled");
-}</code></pre>
-        <pre data-lang="rust" data-title="пример 3.3"><code>fn handle_2_2() {
-    println!("request handled");
-}</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Выводимые трейты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Выводимые трейты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="poleznye-instrumenty" data-keywords="cargo rustfmt clippy rustdoc rustup">Полезные инструменты</h2>
-        <p>Cargo, rustfmt, Clippy, rustdoc и rustup образуют рабочий цикл: собрать, отформатировать, проверить, протестировать и документировать.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 4.1"><code>fn handle_3_0() {
-    println!("request handled");
-}</code></pre>
-        <pre data-lang="rust" data-title="пример 4.2"><code>fn handle_3_1() {
-    println!("request handled");
-}</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Полезные инструменты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Полезные инструменты»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="izdaniya" data-keywords="edition 2015 2018 2021 2024">Издания</h2>
-        <p>Издание задаётся в Cargo.toml и меняет правила языка, не ломая совместимость библиотек. Новые проекты используют актуальное издание.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 5.1"><code>fn handle_4_0() {
-    println!("request handled");
-}</code></pre>
-        <pre data-lang="rust" data-title="пример 5.2"><code>fn handle_4_1() {
-    println!("request handled");
-}</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Издания»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Издания»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="perevody" data-keywords="translation book resources community">Переводы</h2>
-        <p>На этом книга заканчивается, но обучение продолжается через документацию, исходный код и сообщество Rust.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 6.1"><code>fn handle_5_0() {
-    println!("request handled");
-}</code></pre>
-        <pre data-lang="rust" data-title="пример 6.2"><code>fn handle_5_1() {
-    println!("request handled");
-}</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Переводы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Переводы»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <div class="keypoints"><h2>Что запомнить</h2><ul><li><strong>Пункт 1.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 2.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 3.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 4.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 5.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 6.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 7.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 8.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li></ul></div>
-        <div class="callout tip"><p class="callout-title"><span class="ico">💡</span> Куда дальше</p><p>Продолжайте практиковаться: документация и исходный код стандартной библиотеки закрепят материал.</p></div>
+
+        <p>Этот вариант не вызывает у Clippy ошибок и предупреждений. Подробнее — в документации Clippy.</p>
+
+        <h3>Интеграция с IDE через rust-analyzer</h3>
+        <p>Для работы с IDE сообщество Rust рекомендует <code>rust-analyzer</code> — набор утилит, говорящих на Language Server Protocol (LSP), протоколе связи IDE и языковых серверов. С <code>rust-analyzer</code> работают разные клиенты, например плагин Rust Analyzer для Visual Studio Code.</p>
+        <p>Инструкции по установке есть на домашней странице проекта <code>rust-analyzer</code>; после установки подключите поддержку language server в своей IDE. Появятся автодополнение, переход к определению, встроенные сообщения об ошибках и другие возможности.</p>
+
+        <div class="callout tip">
+          <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Полезная привычка</p>
+          <p>Перед коммитом запускайте <code>cargo fmt</code> и <code>cargo clippy</code>: форматтер приведёт код к единому стилю, а линтер подскажет, где можно упростить код или избежать типичной ошибки. <code>cargo fix</code> поможет быстро применить очевидные исправления предупреждений.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Какая команда отформатирует весь проект Cargo по стандартному стилю?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>cargo fmt</code>. Отдельная утилита <code>rustfmt</code> делает то же для отдельных файлов и даёт более тонкий контроль над настройками.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Что делает <code>cargo fix</code> и при чём здесь издания Rust?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>cargo fix</code> применяет автоматические исправления предупреждений компилятора (через rustfix). С флагом <code>--edition</code> его используют для автоматической миграции кода на новое издание.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Какие возможности даёт <code>rust-analyzer</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>rust-analyzer</code> — language server для LSP: он приносит в IDE автодополнение, переход к определению, встроенные ошибки и другие подсказки, понимая код Rust.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="izdaniya" data-keywords="editions издания Rust 2015 2018 2021 2024 Cargo.toml edition cargo fix --edition Edition Guide совместимость крейты шестинедельный цикл">Издания</h2>
+
+        <p>В главе 1 вы видели, что <code>cargo new</code> добавляет в <code>Cargo.toml</code> немного метаданных об издании (<code>edition</code>). Здесь объясняется, что это значит.</p>
+        <p>Язык Rust и компилятор развиваются по шестинедельному циклу: пользователи постоянно получают новые возможности. Другие языки выпускают крупные изменения реже, а Rust — небольшие обновления чаще. Со временем мелкие изменения накапливаются, и между релизами бывает трудно заметить, насколько язык изменился.</p>
+        <p>Примерно раз в три года команда Rust выпускает новое <strong>издание</strong> (edition). Оно собирает накопившиеся возможности в понятный пакет с полностью обновлёнными документацией и инструментами. Новые издания выходят в рамках обычного шестинедельного цикла релизов. На момент написания книги доступны четыре издания: <strong>Rust 2015</strong>, <strong>Rust 2018</strong>, <strong>Rust 2021</strong> и <strong>Rust 2024</strong>; эта книга написана в идиомах издания 2024 года.</p>
+
+        <h3>Зачем нужны издания</h3>
+        <ul>
+          <li><strong>Активным пользователям Rust</strong> новое издание позволяет увидеть постепенные изменения собранными в понятный пакет.</li>
+          <li><strong>Тем, кто ещё не пользуется Rust</strong>, новое издание сигнализирует, что в языке появились крупные улучшения и на него стоит взглянуть снова.</li>
+          <li><strong>Разработчикам самого Rust</strong> издание даёт общую точку сборки для всего проекта.</li>
+        </ul>
+
+        <h3>Как выбрать издание</h3>
+        <p>Ключ <code>edition</code> в <code>Cargo.toml</code> указывает, какое издание компилятор должен использовать для вашего кода. Если ключа нет, из соображений обратной совместимости применяется издание <strong>2015</strong>.</p>
+
+        <pre data-lang="toml" data-title="Cargo.toml"><code>[package]
+name = &quot;my_project&quot;
+version = &quot;0.1.0&quot;
+edition = &quot;2024&quot;</code></pre>
+
+        <p>Каждый проект может выбрать издание, отличное от используемого по умолчанию 2015 года. Издания могут содержать несовместимые изменения, например новое ключевое слово, конфликтующее с идентификаторами в старом коде. Но пока вы явно не перейдёте на новое издание, код продолжит компилироваться даже при обновлении версии компилятора.</p>
+        <p>Любая версия компилятора поддерживает все издания, вышедшие до неё, и умеет связывать крейты любых поддерживаемых изданий. Изменения издания влияют только на то, как компилятор изначально разбирает код. Поэтому проект на Rust 2015 может зависеть от крейта на Rust 2018 — он скомпилируется и сможет использовать эту зависимость; обратная ситуация тоже работает.</p>
+        <p>Большинство возможностей доступно во всех изданиях, и улучшения новых стабильных релизов появляются независимо от выбранного издания. Однако некоторые возможности, в основном связанные с новыми ключевыми словами, могут быть доступны только в более новых изданиях — чтобы ими воспользоваться, придётся перейти на такое издание. Подробности и автоматическое обновление кода через <code>cargo fix --edition</code> описаны в <a href="https://doc.rust-lang.org/edition-guide/" target="_blank" rel="noopener">The Rust Edition Guide</a>.</p>
+
+        <pre data-lang="console" data-title="терминал — переход на новое издание"><code>$ cargo fix --edition</code></pre>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Издание влияет на разбор кода, а не на время выполнения</p>
+          <p>Изменения издания касаются того, как компилятор изначально разбирает исходники. Крейты разных изданий спокойно сосуществуют в одном проекте, поэтому обновлять все зависимости одновременно не нужно.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Какое издание используется, если в <code>Cargo.toml</code> нет ключа <code>edition</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Rust 2015 — для обратной совместимости.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Может ли проект издания 2015 зависеть от библиотеки издания 2018?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Да. Компилятор поддерживает все более ранние издания и может связывать крейты разных поддерживаемых изданий; издание влияет только на начальный разбор кода.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Какое издание использует эта книга и какие четыре издания существуют сейчас?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Книга написана в идиомах издания 2024 года. Доступны издания 2015, 2018, 2021 и 2024.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="perevody" data-keywords="translations переводы книги сообщество ресурсы переводы Rust книга другие языки Translations label сообщество">Переводы книги</h2>
+
+        <p>Ресурсы на языках, отличных от английского. Большинство переводов ещё в работе — посмотрите <a href="https://github.com/rust-lang/book/issues?q=is%3Aopen+is%3Aissue+label%3ATranslations" target="_blank" rel="noopener">метку Translations</a>, чтобы помочь или сообщить о новом переводе.</p>
+
+        <ul>
+          <li><a href="https://github.com/rust-br/rust-book-pt-br" target="_blank" rel="noopener">Português (BR)</a></li>
+          <li><a href="https://github.com/nunojesus/rust-book-pt-pt" target="_blank" rel="noopener">Português (PT)</a></li>
+          <li>简体中文: <a href="https://github.com/KaiserY/trpl-zh-cn" target="_blank" rel="noopener">KaiserY/trpl-zh-cn</a>, <a href="https://github.com/gnu4cn/rust-lang-Zh_CN" target="_blank" rel="noopener">gnu4cn/rust-lang-Zh_CN</a></li>
+          <li><a href="https://github.com/rust-tw/book-tw" target="_blank" rel="noopener">正體中文</a></li>
+          <li><a href="https://rust-lang-ua.github.io/rustbook_ukrainian" target="_blank" rel="noopener">Українська</a></li>
+          <li><a href="https://github.com/thecodix/book" target="_blank" rel="noopener">Español</a>, <a href="https://github.com/ManRR/rust-book-es" target="_blank" rel="noopener">alternate</a>, <a href="https://github.com/RustLangES/rust-book-es" target="_blank" rel="noopener">Español por RustLangES</a></li>
+          <li><a href="https://github.com/rust-lang-ru/book" target="_blank" rel="noopener">Русский</a></li>
+          <li><a href="https://github.com/rust-kr/doc.rust-kr.org" target="_blank" rel="noopener">한국어</a></li>
+          <li><a href="https://github.com/rust-lang-ja/book-ja" target="_blank" rel="noopener">日本語</a></li>
+          <li><a href="https://github.com/Jimskapt/rust-book-fr" target="_blank" rel="noopener">Français</a></li>
+          <li><a href="https://github.com/paytchoo/book-pl" target="_blank" rel="noopener">Polski</a></li>
+          <li><a href="https://github.com/agentzero1/book" target="_blank" rel="noopener">Cebuano</a></li>
+          <li><a href="https://github.com/josephace135/book" target="_blank" rel="noopener">Tagalog</a></li>
+          <li><a href="https://github.com/psychoslave/Rust-libro" target="_blank" rel="noopener">Esperanto</a></li>
+          <li><a href="https://github.com/TChatzigiannakis/rust-book-greek" target="_blank" rel="noopener">ελληνική</a></li>
+          <li><a href="https://github.com/sebras/book" target="_blank" rel="noopener">Svenska</a></li>
+          <li><a href="https://github.com/RustFarsi/book" target="_blank" rel="noopener">Farsi</a>, <a href="https://github.com/persian-rust/book" target="_blank" rel="noopener">Persian (FA)</a></li>
+          <li><a href="https://github.com/rust-lang-de/rustbook-de" target="_blank" rel="noopener">Deutsch</a></li>
+          <li><a href="https://github.com/venkatarun95/rust-book-hindi" target="_blank" rel="noopener">हिंदी</a></li>
+          <li><a href="https://github.com/rust-lang-th/book-th" target="_blank" rel="noopener">ไทย</a></li>
+          <li><a href="https://github.com/DanKHansen/book-dk" target="_blank" rel="noopener">Danske</a></li>
+          <li><a href="https://github.com/rust-lang-uz/book" target="_blank" rel="noopener">O’zbek</a></li>
+          <li><a href="https://github.com/tuanemdev/rust-book-vn" target="_blank" rel="noopener">Tiếng Việt</a></li>
+          <li><a href="https://nixxo.github.io/rust-lang-book-it/" target="_blank" rel="noopener">Italiano</a></li>
+          <li><a href="https://github.com/IsmailHosenIsmailJames/rust-book-bn" target="_blank" rel="noopener">বাংলা</a></li>
+        </ul>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Переводы обновляются отдельно от оригинала</p>
+          <p>Переводы — самостоятельные проекты сообщества. Если вы хотите помочь с переводом или заметили ошибку, загляните в репозиторий нужного языка и в метку Translations в основном репозитории книги.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Где найти список переводов книги и как предложить новый перевод или помочь существующему?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Список переводов — в этом разделе (Appendix F) и в репозитории книги. Помочь или сообщить о новом переводе можно через метку <em>Translations</em> в GitHub-репозитории rust-lang/book.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="nightly-rust" data-keywords="nightly beta stable rustup toolchain feature flags нестабильные возможности RFC release train каналы релизов ночные сборки как устроен Rust время поддержки EOL rustup override set nightly feature gate нестабильные фичи">Как устроен Rust и nightly</h2>
+
+        <p>Это приложение о том, как разрабатывается Rust и как это влияет на вас как разработчика.</p>
+
+        <h3>Стабильность без застоя</h3>
+        <p>Rust заботится о стабильности вашего кода: язык должен быть надёжным фундаментом, а постоянные изменения этому мешают. С другой стороны, без экспериментов с новыми возможностями можно не заметить важные проблемы до релиза, когда менять что-то уже поздно.</p>
+        <p>Решение называется <strong>«стабильность без застоя»</strong> (stability without stagnation), а главный принцип такой: вы не должны бояться обновляться до новой стабильной версии Rust. Каждое обновление должно быть безболезненным, но приносить новые возможности, меньше ошибок и более быструю компиляцию.</p>
+
+        <h3>Поезда, каналы релизов и «поездной» график</h3>
+        <p>Разработка Rust идёт по «поездному» расписанию: вся работа ведётся в основной ветке репозитория Rust, а релизы следуют модели release train, которую использовали и другие проекты. У Rust три канала релизов:</p>
+        <ul>
+          <li><strong>Nightly</strong> — ночные сборки;</li>
+          <li><strong>Beta</strong> — бета-канал перед стабилизацией;</li>
+          <li><strong>Stable</strong> — стабильный канал.</li>
+        </ul>
+        <p>Большинство разработчиков использует стабильный канал, а для экспериментов с новыми возможностями — nightly или beta.</p>
+        <p>Представим, что команда Rust готовит релиз 1.5 (он вышел в декабре 2015 года, но для примера номер удобен). Новая возможность добавляется в основную ветку; каждую ночь инфраструктура автоматически собирает новую nightly-версию:</p>
+
+        <pre data-lang="text" data-title="nightly-сборки каждую ночь"><code>nightly: * - - * - - *</code></pre>
+
+        <p>Раз в шесть недель пора готовить новый релиз. От основной ветки, используемой nightly, ответвляется ветка beta. Теперь существуют две версии:</p>
+
+        <pre data-lang="text" data-title="ответвление beta"><code>nightly: * - - * - - *
+                    |
+beta:               *</code></pre>
+
+        <p>Пока beta тестируют (в том числе в CI, чтобы поймать регрессии), nightly продолжает выходить каждую ночь. Если в beta находится регрессия, исправление попадает в основную ветку и nightly, а затем переносится (backport) в beta, после чего выпускается новая beta. Через шесть недель после создания первой beta из неё выпускается стабильная версия:</p>
+
+        <pre data-lang="text" data-title="выход stable и следующей beta"><code>nightly: * - - * - - * - - * - - * - - * - * - *
+                    |                         |
+beta:               * - - - - - - - - *       *
+                                      |
+stable:                               *</code></pre>
+
+        <p>Модель называют «поездной», потому что каждые шесть недель релиз «отправляется со станции», но перед прибытием в stable должен проехать через канал beta. Rust выпускает релизы каждые шесть недель как часы: зная дату одного релиза, можно назвать дату следующего. Если возможность не успела в текущий поезд, ждать недолго — следующий отправится скоро. Это снижает соблазн протащить недоделанную функцию перед дедлайном.</p>
+        <p>Благодаря такому процессу можно заранее проверить следующую сборку Rust и убедиться, что обновление пройдёт легко. Если beta работает не так, как ожидалось, сообщите команде — ошибку исправят до стабильного релиза. Поломки в beta редки, но <code>rustc</code> — тоже программное обеспечение, и ошибки в нём бывают.</p>
+
+        <h3>Время поддержки</h3>
+        <p>Проект Rust поддерживает последнюю стабильную версию. Когда выходит новая стабильная версия, старая достигает конца жизненного цикла (EOL). Таким образом, каждая версия поддерживается шесть недель.</p>
+
+        <h3>Нестабильные возможности</h3>
+        <p>У этой модели есть ещё одна особенность — нестабильные возможности. Rust использует <strong>флаги возможностей</strong> (feature flags), чтобы определить, какие возможности включены в конкретном релизе. Новая возможность, находящаяся в разработке, попадает в основную ветку, а значит, и в nightly, но за флагом. Попробовать её можно, только используя nightly-версию Rust и добавив в исходный код соответствующий флаг:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — включение нестабильной возможности"><code>#![feature(имя_возможности)]</code></pre>
+
+        <p>В beta и stable флаги возможностей использовать нельзя. Именно это позволяет опробовать новые функции на практике, прежде чем объявить их стабильными навсегда: желающие могут жить на переднем крае, а остальные остаются на стабильной версии и знают, что их код не сломается. Стабильность без застоя.</p>
+        <p>В этой книге описаны только стабильные возможности: нестабильные ещё меняются и к моменту стабилизации наверняка будут выглядеть иначе. Документацию по возможностям, доступным только в nightly, ищите онлайн.</p>
+
+        <h3>Rustup и роль nightly</h3>
+        <p><code>rustup</code> позволяет переключать каналы Rust — глобально или для отдельного проекта. По умолчанию установлен стабильный Rust. Установить nightly, например, можно так:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ rustup toolchain install nightly</code></pre>
+
+        <p>Посмотреть все установленные цепочки инструментов (toolchains) — релизы Rust и связанные с ними компоненты — тоже можно через rustup:</p>
+
+        <pre data-lang="console" data-title="пример вывода rustup toolchain list"><code>$ rustup toolchain list
+stable-x86_64-pc-windows-msvc (default)
+beta-x86_64-pc-windows-msvc
+nightly-x86_64-pc-windows-msvc</code></pre>
+
+        <p>Стабильная цепочка по умолчанию. Большинство пользователей почти всегда работает на stable, но для конкретного проекта с передовой возможностью можно включить nightly. Для этого в каталоге проекта задают override:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cd ~/projects/needs-nightly
+$ rustup override set nightly</code></pre>
+
+        <p>Теперь при каждом вызове <code>rustc</code> или <code>cargo</code> внутри <code>~/projects/needs-nightly</code> <code>rustup</code> будет использовать nightly вместо стабильного Rust по умолчанию. Это удобно, когда проектов много.</p>
+
+        <h3>Процесс RFC и команды</h3>
+        <p>Как узнать о новых возможностях? Разработка Rust следует процессу <strong>Request For Comments</strong> (RFC). Если вы хотите улучшить Rust, напишите предложение — RFC. Его может написать кто угодно.</p>
+        <p>Предложения рассматриваются и обсуждаются командой Rust, в которую входят тематические подкоманды: языковой дизайн, реализация компилятора, инфраструктура, документация и другие. Полный список команд есть <a href="https://www.rust-lang.org/governance" target="_blank" rel="noopener">на сайте Rust</a>. Подходящая команда читает предложение и комментарии, пишет свои замечания и в итоге приходит к консенсусу: принять возможность или отклонить.</p>
+        <p>Если возможность принята, в репозитории Rust открывают задачу, и кто-то может её реализовать — вовсе не обязательно автор первоначального предложения. Когда реализация готова, она попадает в основную ветку за feature gate, как описано в разделе «Нестабильные возможности». Через некоторое время, после того как разработчики на nightly попробовали новую возможность, команды обсуждают, как она себя показала, и решают, включать ли её в стабильный Rust. Если решение положительное, feature gate убирают, возможность становится стабильной и «уезжает на поезде» в новый стабильный релиз Rust.</p>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Что использовать в обычном проекте</p>
+          <p>Для большинства проектов достаточно стабильного канала. Nightly нужен, когда вы хотите попробовать нестабильную возможность, проверить будущие изменения или помочь тестировать Rust; в продакшене лучше опираться на stable.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Через сколько недель выходит стабильный релиз Rust?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Каждые шесть недель. Ночные сборки выходят каждую ночь, beta ответвляется от основной ветки раз в шесть недель, а ещё через шесть недель из beta получается stable.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Чем nightly отличается от beta и stable?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Nightly — ночные сборки с самыми свежими изменениями; в них доступны нестабильные возможности за feature flags. В beta и stable feature flags использовать нельзя.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Как включить nightly только для одного проекта?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>В каталоге проекта выполнить <code>rustup override set nightly</code>. После этого <code>rustc</code> и <code>cargo</code> в этом каталоге будут использовать nightly.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Что такое RFC и как новая возможность попадает в стабильный Rust?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>RFC — предложение улучшения (Request For Comments), которое может написать любой желающий. Команда рассматривает его и принимает или отклоняет; принятая реализация попадает в основную ветку за feature gate, тестируется на nightly, а затем, после решения команды, feature gate снимают и возможность становится стабильной.</p>
+          </div>
+        </details>
+
+        <div class="keypoints">
+          <h2>Что запомнить</h2>
+          <ul>
+            <li><strong>Ключевые слова</strong> нельзя использовать как идентификаторы; зарезервированные слова вроде <code>try</code> и <code>gen</code> пока не имеют функциональности. Конфликт решает сырой идентификатор <code>r#match</code> или <code>r#try</code>.</li>
+            <li><strong>Операторы</strong> собраны в таблице B-1: для перегружаемых операторов указан трейт (<code>Add</code>, <code>Sub</code>, <code>PartialEq</code>, <code>PartialOrd</code>, <code>Deref</code>, <code>Index</code> и другие). <code>..</code> — правограничный диапазон без правой границы, <code>..=</code> — включающий.</li>
+            <li><strong>Остальные символы</strong> разбиты по контексту: пути (<code>::path</code>, <code>self::path</code>, <code>super::path</code>), обобщения и turbofish, ограничения трейтов и времён жизни, макросы и атрибуты, комментарии, скобки.</li>
+            <li><strong>Выводимые трейты:</strong> <code>Debug</code>, <code>PartialEq</code>, <code>Eq</code>, <code>PartialOrd</code>, <code>Ord</code>, <code>Clone</code>, <code>Copy</code>, <code>Hash</code>, <code>Default</code>. <code>Display</code> вывести нельзя.</li>
+            <li><strong>Ограничения derive:</strong> все поля должны реализовывать трейт; <code>Copy</code> требует <code>Clone</code>, <code>Eq</code> — <code>PartialEq</code>, <code>Ord</code> — <code>PartialOrd</code> и <code>Eq</code>. Для <code>f32</code>/<code>f64</code> <code>Eq</code> и <code>Ord</code> не выводятся из-за <code>NaN</code>.</li>
+            <li><strong>Инструменты:</strong> <code>cargo fmt</code> (<code>rustfmt</code>) форматирует стиль, <code>cargo fix</code> (<code>rustfix</code>) исправляет предупреждения и помогает с изданием, <code>cargo clippy</code> ищет типичные ошибки, <code>rust-analyzer</code> даёт LSP-поддержку в IDE.</li>
+            <li><strong>Издания</strong> <code>2015</code>, <code>2018</code>, <code>2021</code>, <code>2024</code> задаются ключом <code>edition</code> в <code>Cargo.toml</code>; без ключа используется 2015. Книга следует изданию 2024, а крейты разных изданий можно связывать вместе.</li>
+            <li><strong>Переводы книги</strong> — самостоятельные проекты сообщества; список ссылок и метка <em>Translations</em> помогают найти перевод и присоединиться к работе.</li>
+            <li><strong>Каналы Rust:</strong> nightly (ночные сборки), beta и stable. Релизы выходят каждые шесть недель по «поездному» графику; старая стабильная версия поддерживается шесть недель до EOL.</li>
+            <li><strong>Нестабильные возможности</strong> живут в nightly за feature flags (<code>#![feature(...)]</code>); в beta и stable их включить нельзя. <code>rustup toolchain install nightly</code> и <code>rustup override set nightly</code> управляют nightly глобально и для проекта, а RFC-процесс и команды решают, какие возможности станут стабильными.</li>
+          </ul>
+        </div>
+
+        <div class="callout tip">
+          <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
+          <p>Приложения — это карманный справочник: возвращайтесь к таблицам, когда забыли ключевое слово, символ или трейт. А дальше — практика: документация стандартной библиотеки, исходный код крейтов и участие в сообществе Rust закрепят материал лучше любой шпаргалки.</p>
+        </div>
       </article>
 
       <nav class="chapter-nav" id="chapter-nav" aria-label="Соседние главы"></nav>

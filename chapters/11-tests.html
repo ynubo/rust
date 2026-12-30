@@ -151,7 +151,7 @@ fn another() {
 
 running 2 tests
 test tests::another ... FAILED
-test tests::exploration ... ok
+test tests::it_works ... ok
 
 failures:
 
@@ -549,7 +549,7 @@ cargo test -- --help     # опции тестового бинарника</cod
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Запомните разделитель <code>--</code></p>
-          <p>Аргументы для тестового бинарника — про потоки, перехват вывода, фильтры и игнорирование — всегда пишутся после <code>--</code>. Например, <code>cargo test --test-threads=1</code> не сработает как задумано: без <code>--</code> cargo попробует разобрать флаг сам. Правильно: <code>cargo test -- --test-threads=1</code>.</p>
+          <p>Аргументы для тестового бинарника — про потоки, перехват вывода, фильтры и игнорирование — всегда пишутся после <code>--</code>. Например, <code>cargo test --test-threads=1</code> не сработает как задумано: без <code>--</code> cargo не примет этот флаг и завершится ошибкой, ведь он предназначен тестовому бинарнику. Правильно: <code>cargo test -- --test-threads=1</code>.</p>
         </div>
 
         <h3>Параллельный запуск и --test-threads</h3>

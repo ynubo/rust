@@ -55,9 +55,9 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 21 <span class="dot"></span> 3-е издание <span class="dot"></span> ~45 мин</div>
+          <div class="chapter-kicker">Глава 21 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
           <h1>Финальный проект: многопоточный веб-сервер</h1>
-          <p class="lead">Соберём небольшой HTTP-сервер без фреймворка: от TCP-соединения до пула потоков и аккуратной остановки.</p>
+          <p class="lead">Это последняя глава книги, и в ней мы соберём настоящий веб-сервер на Rust: без фреймворков, зато с пониманием каждого шага. Сначала сервер будет отвечать «Hello!» в браузере по одному соединению за раз, затем мы добавим пул потоков, чтобы обрабатывать запросы параллельно, и в конце научим его корректно завершаться, дожидаясь уже начатых запросов.</p>
           <div class="chapter-meta">
             <span class="chip">📖 58 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
@@ -68,112 +68,2093 @@
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
           <ul>
-            <li><strong>TCP</strong> даёт серверу поток байтов, а HTTP — понятный формат запроса и ответа.</li>
-            <li><strong>Пул потоков</strong> ограничивает число рабочих потоков и передаёт им задания через канал.</li>
-            <li><strong>Корректное завершение</strong> закрывает канал, дожидается текущих задач и освобождает ресурсы без обрыва работы.</li>
+            <li><strong>TCP</strong> доставляет поток байтов между клиентом и сервером, а <strong>HTTP</strong> описывает, как в этом потоке выглядят запрос и ответ: строка запроса, заголовки, пустая строка и тело.</li>
+            <li><code>TcpListener::bind</code> открывает порт, а <code>listener.incoming()</code> возвращает итератор попыток подключения. Каждое соединение — это <code>TcpStream</code>, из которого можно читать и в который можно писать.</li>
+            <li>Однопоточный сервер обрабатывает соединения по очереди: медленный запрос задерживает все остальные. Это легко увидеть на маршруте <code>/sleep</code>.</li>
+            <li><strong>Пул потоков</strong> (thread pool) держит фиксированное число рабочих потоков. Задания приходят через канал <code>mpsc</code>, а получатель разделяется между рабочими через <code>Arc&lt;Mutex&lt;Receiver&lt;Job&gt;&gt;&gt;</code>.</li>
+            <li>Рабочий поток — структура <code>Worker</code> с номером и <code>JoinHandle</code>. Задание — это <code>Box&lt;dyn FnOnce() + Send + 'static&gt;</code>, который можно один раз вызвать в другом потоке.</li>
+            <li>Важная тонкость: <code>let job = receiver.lock().unwrap().recv().unwrap();</code> отпускает мьютекс до выполнения <code>job()</code>, а <code>while let Ok(job) = ...</code> удерживает блокировку на всё время работы задания и убивает параллелизм.</li>
+            <li><strong>Корректное завершение</strong> (graceful shutdown): в <code>Drop</code> для <code>ThreadPool</code> сначала закрывают отправителя канала, затем рабочие потоки выходят из цикла по ошибке <code>recv</code>, и только после этого вызывается <code>join</code>.</li>
+            <li>Мы не используем <code>async</code>/<code>await</code>: пул потоков — достаточно большая тема сама по себе, а многие асинхронные рантаймы внутри тоже устроены на пулах потоков.</li>
           </ul>
         </div>
 
         <!-- ============================================================ -->
-        <div class="callout summary"><p class="callout-title"><span class="ico">📌</span> Коротко</p><p>Практическая глава: читаем HTTP, управляем потоками и завершаем сервер без потери работы.</p></div>
-        <h2 id="odnopotochnyy-server" data-keywords="TCP listener HTTP запрос ответ">Однопоточный сервер</h2>
-        <p>Начнём с TcpListener: принимаем соединение, читаем первую строку HTTP и возвращаем ответ. Поток байтов становится понятным протоколом только после разбора метода, пути и заголовков.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 1.1"><code>fn handle_0_0() {
-    println!("request handled");
+        <h2 id="odnopotochnyy-server" data-keywords="однопоточный сервер TCP HTTP TcpListener TcpStream bind incoming BufReader lines запрос request GET URI заголовки headers CRLF ответ response 200 OK Content-Length fs::read_to_string hello.html 404 NOT FOUND refactoring рефакторинг">Однопоточный сервер</h2>
+
+        <p>Долгое путешествие по книге подходит к концу, и в качестве финального проекта мы соберём веб-сервер, который в браузере говорит «Hello!». Заодно повторим концепции из последних глав и вспомним более ранние уроки. Вот наш план:</p>
+        <ol>
+          <li>Немного разобраться в TCP и HTTP.</li>
+          <li>Научиться слушать TCP-соединения на сокете.</li>
+          <li>Разобрать небольшое число HTTP-запросов.</li>
+          <li>Сформировать правильный HTTP-ответ.</li>
+          <li>Повысить пропускную способность сервера с помощью пула потоков.</li>
+        </ol>
+
+        <p>Прежде чем начать, стоит оговорить две вещи. Во-первых, наш способ — не лучший способ писать веб-сервер на Rust. В сообществе опубликовано немало готовых крейтов на crates.io с куда более полными реализациями серверов и пулов потоков. Но цель главы — научиться, а не пойти по лёгкому пути. Rust — системный язык, и мы можем сами выбрать уровень абстракции, спустившись ниже, чем это практично в других языках.</p>
+
+        <p>Во-вторых, мы не будем использовать <code>async</code> и <code>await</code>. Построение пула потоков — уже достаточно сложная задача, чтобы добавлять к ней ещё и создание асинхронного рантайма. Тем не менее полезно помнить, как <code>async</code>/<code>await</code> мог бы решить те же проблемы. Как мы отмечали в главе 17, многие асинхронные рантаймы используют пулы потоков для управления работой. Поэтому мы напишем базовый HTTP-сервер и пул потоков вручную — чтобы понять общие идеи и приёмы, которые стоят за крейтами, которыми вы, возможно, будете пользоваться позже.</p>
+
+        <p>Начать мы решили с однопоточного сервера. Сначала — краткий обзор протоколов, на которых он держится. Подробности этих протоколов выходят за рамки книги, но небольшого обзора хватит, чтобы понимать происходящее.</p>
+
+        <p>Два основных протокола веб-серверов — <em>HTTP</em> (Hypertext Transfer Protocol, протокол передачи гипертекста) и <em>TCP</em> (Transmission Control Protocol, протокол управления передачей). Оба являются протоколами <em>«запрос — ответ»</em> (request-response): <em>клиент</em> инициирует запрос, а <em>сервер</em> слушает запросы и отвечает клиенту. Содержимое запросов и ответов определяется протоколами.</p>
+
+        <p>TCP — более низкоуровневый протокол: он описывает, как информация передаётся от одного сервера другому, но не говорит, что именно это за информация. HTTP строится поверх TCP и определяет содержимое запросов и ответов. Технически HTTP можно использовать и с другими транспортами, но в подавляющем большинстве случаев данные HTTP передаются по TCP. Мы будем работать с сырыми байтами TCP- и HTTP-запросов и ответов.</p>
+
+        <div class="callout terms">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: TCP и HTTP</p>
+          <p><strong>TCP</strong> обеспечивает надёжную доставку упорядоченного потока байтов между двумя узлами. <strong>HTTP</strong> — текстовый прикладной протокол поверх TCP: клиент посылает строку запроса, заголовки и, возможно, тело, а сервер отвечает строкой статуса, заголовками и телом. В браузере, который открывает <code>127.0.0.1:7878</code>, именно браузер играет роль HTTP-клиента.</p>
+        </div>
+
+        <h3>Прослушивание TCP-соединения</h3>
+
+        <p>Нашему веб-серверу нужно слушать TCP-соединение — с этого и начнём. В стандартной библиотеке есть модуль <code>std::net</code>, который позволяет это делать. Создадим новый проект привычным способом:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cargo new hello
+     Created binary (application) `hello` project
+$ cd hello</code></pre>
+
+        <p>Теперь введём в <code>src/main.rs</code> код из листинга 21-1. Он будет слушать локальный адрес <code>127.0.0.1:7878</code> входящие TCP-потоки и при каждом подключении печатать <code>Connection established!</code>.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-1"><code>use std::net::TcpListener;
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        println!("Connection established!");
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.2"><code>fn handle_0_1() {
-    println!("request handled");
+
+        <p>С помощью <code>TcpListener</code> мы слушаем TCP-соединения по адресу <code>127.0.0.1:7878</code>. Часть адреса до двоеточия — IP-адрес вашего компьютера (он одинаков на любой машине и не означает компьютер авторов книги), а <code>7878</code> — порт. Этот порт выбран по двум причинам: HTTP обычно не принимается на этом порту, так что наш сервер вряд ли конфликтует с другим веб-сервером на вашей машине, а ещё <code>7878</code> — это «rust», набранный на телефонной клавиатуре.</p>
+
+        <p>Функция <code>bind</code> в данном случае работает подобно функции <code>new</code>: она возвращает новый экземпляр <code>TcpListener</code>. Называется она <code>bind</code>, потому что в сетях подключение к порту для прослушивания называют «привязкой к порту» (binding to a port).</p>
+
+        <p><code>bind</code> возвращает <code>Result&lt;T, E&gt;</code>, что говорит о возможности ошибки: например, если запустить две копии программы, два процесса будут слушать один и тот же порт. Поскольку мы пишем учебный сервер, обрабатывать такие ошибки мы не станем — просто вызовем <code>unwrap</code>, чтобы программа остановилась при ошибке.</p>
+
+        <p>Метод <code>incoming</code> у <code>TcpListener</code> возвращает итератор, который даёт последовательность потоков (точнее, потоков типа <code>TcpStream</code>). Один поток представляет собой открытое соединение между клиентом и сервером. <em>Соединение</em> (connection) — это полный процесс «запрос — ответ»: клиент подключается к серверу, сервер формирует ответ и закрывает соединение. Мы будем читать из <code>TcpStream</code>, чтобы увидеть, что прислал клиент, а затем писать в поток наш ответ. Цикл <code>for</code> обрабатывает соединения по очереди и выдаёт нам поток за потоком.</p>
+
+        <p>Пока обработка потока состоит из вызова <code>unwrap</code>, которые завершает программу при ошибке, а при успехе печатает сообщение. В следующем листинге мы добавим больше функциональности. Ошибки от <code>incoming</code> возможны потому, что мы на самом деле перебираем не соединения, а <em>попытки</em> подключения. Попытка может не удаться по многим причинам, часто зависящим от операционной системы: например, многие ОС ограничивают число одновременно открытых соединений, и новые попытки сверх лимита будут возвращать ошибку, пока часть открытых соединений не закроется.</p>
+
+        <p>Давайте запустим этот код! Выполните <code>cargo run</code> в терминале и откройте <code>127.0.0.1:7878</code> в браузере. Браузер покажет ошибку вроде «Connection reset», потому что сервер пока не отправляет никаких данных. Зато в терминале вы увидите несколько сообщений, напечатанных, когда браузер подключался к серверу:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>     Running `target/debug/hello`
+Connection established!
+Connection established!
+Connection established!</code></pre>
+
+        <p>Иногда на один запрос браузера печатается несколько сообщений. Причина может быть в том, что браузер запрашивает саму страницу и заодно другие ресурсы, например значок <code>favicon.ico</code> во вкладке.</p>
+
+        <p>Ещё браузер может несколько раз пытаться подключиться, потому что сервер не отвечает данными. Когда <code>stream</code> выходит из области видимости и уничтожается в конце итерации цикла, соединение закрывается в реализации <code>Drop</code>. Браузеры иногда реагируют на закрытое соединение повторной попыткой, потому что проблема может быть временной.</p>
+
+        <p>Браузеры также иногда открывают несколько соединений, вообще не отправляя запросов, — чтобы потом, если понадобится отправить запрос, сделать это быстрее. В таком случае наш сервер увидит каждое подключение, независимо от того, были ли по нему запросы. Многие версии браузеров на движке Chrome так делают; отключить эту оптимизацию можно, например, режимом приватного просмотра или другим браузером.</p>
+
+        <p>Главное — мы успешно получили дескриптор TCP-соединения! Не забудьте остановить программу клавишами <code>Ctrl-C</code>, когда закончите с очередной версией кода, а после изменений снова запускайте <code>cargo run</code>, чтобы работать именно с новым кодом.</p>
+
+        <h3>Чтение запроса</h3>
+
+        <p>Реализуем чтение запроса от браузера. Чтобы разделить получение соединения и обработку соединения, заведём новую функцию <code>handle_connection</code>. В ней мы будем читать данные из TCP-потока и печатать их, чтобы увидеть, что именно присылает браузер. Измените код так, чтобы получился листинг 21-2.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-2"><code>use std::{
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let http_request: Vec&lt;_&gt; = buf_reader
+        .lines()
+        .map(|result| result.unwrap())
+        .take_while(|line| !line.is_empty())
+        .collect();
+
+    println!("Request: {http_request:#?}");
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.3"><code>fn handle_0_2() {
-    println!("request handled");
+
+        <p>Мы подключаем <code>std::io::BufReader</code> и <code>std::io::prelude</code>, чтобы получить доступ к типам и трейтам, которые позволяют читать из потока и писать в него. В цикле <code>for</code> функции <code>main</code> вместо печати сообщения о подключении мы теперь вызываем новую функцию <code>handle_connection</code> и передаём ей <code>stream</code>.</p>
+
+        <p>Внутри <code>handle_connection</code> мы создаём новый экземпляр <code>BufReader</code>, оборачивающий ссылку на <code>stream</code>. <code>BufReader</code> добавляет буферизацию, управляя вызовами методов трейта <code>std::io::Read</code> за нас.</p>
+
+        <p>Переменная <code>http_request</code> собирает строки запроса, которые браузер отправляет серверу. Аннотация <code>Vec&lt;_&gt;</code> указывает, что мы хотим собрать строки в вектор.</p>
+
+        <p><code>BufReader</code> реализует трейт <code>std::io::BufRead</code>, который предоставляет метод <code>lines</code>. Метод <code>lines</code> возвращает итератор по <code>Result&lt;String, std::io::Error&gt;</code>, разбивая поток данных всякий раз, когда встречает байт перевода строки. Чтобы получить каждую строку <code>String</code>, мы вызываем <code>map</code> и <code>unwrap</code> на каждом <code>Result</code>. Ошибка возможна, если данные не являются корректным UTF-8 или если при чтении из потока возникла проблема. В реальной программе такие ошибки стоило бы обрабатывать аккуратнее, но для простоты мы останавливаем программу в случае ошибки.</p>
+
+        <p>Браузер сообщает о конце HTTP-запроса, отправляя два символа перевода строки подряд. Поэтому, чтобы получить один запрос из потока, мы берём строки до тех пор, пока не встретим пустую строку. Собрав строки в вектор, мы печатаем их в формате отладочного вывода (<code>:#?</code>), чтобы увидеть, какие инструкции браузер посылает нашему серверу.</p>
+
+        <p>Запустим код! Откройте страницу в браузере снова. В браузере по-прежнему будет страница ошибки, но вывод программы в терминале теперь будет похож на такой:</p>
+
+        <pre data-lang="console" data-title="терминал"><code>$ cargo run
+   Compiling hello v0.1.0 (file:///projects/hello)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running `target/debug/hello`
+Request: [
+    "GET / HTTP/1.1",
+    "Host: 127.0.0.1:7878",
+    "User-Agent: Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:99.0) Gecko/20100101 Firefox/99.0",
+    "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+    "Accept-Language: en-US,en;q=0.5",
+    "Accept-Encoding: gzip, deflate, br",
+    "DNT: 1",
+    "Connection: keep-alive",
+    "Upgrade-Insecure-Requests: 1",
+    "Sec-Fetch-Dest: document",
+    "Sec-Fetch-Mode: navigate",
+    "Sec-Fetch-Site: none",
+    "Sec-Fetch-User: ?1",
+    "Cache-Control: max-age=0",
+]</code></pre>
+
+        <p>В зависимости от браузера вывод может немного отличаться. Теперь, когда мы печатаем данные запроса, видно, почему один запрос в браузере порождает несколько подключений: посмотрите на путь после <code>GET</code> в первой строке. Если повторные подключения запрашивают <code>/</code>, значит браузер пытается заново получить <code>/</code>, потому что не получает ответа от программы. Давайте разберём эти данные запроса, чтобы понять, что браузер просит у нашей программы.</p>
+
+        <h3>Подробнее об HTTP-запросе</h3>
+
+        <p>HTTP — текстовый протокол, и запрос имеет такой формат:</p>
+
+        <pre data-lang="text" data-title="формат HTTP-запроса"><code>Method Request-URI HTTP-Version CRLF
+headers CRLF
+message-body</code></pre>
+
+        <p>Первая строка — это <em>строка запроса</em> (request line), содержащая информацию о том, что запрашивает клиент. Первая её часть указывает метод, например <code>GET</code> или <code>POST</code>, который описывает, как клиент делает запрос. Наш клиент использовал <code>GET</code>, то есть просит информацию.</p>
+
+        <p>Следующая часть строки запроса — <code>/</code>, <em>унифицированный идентификатор ресурса</em> (URI, uniform resource identifier), который запрашивает клиент. URI почти, но не совсем то же самое, что URL (uniform resource locator). Для наших целей разница между URI и URL в этой главе не важна, но в спецификации HTTP используется термин URI, так что мысленно подставляйте сюда URL.</p>
+
+        <p>Последняя часть — версия HTTP, используемая клиентом, после чего строка запроса заканчивается последовательностью <code>CRLF</code>. (CRLF означает carriage return и line feed — возврат каретки и перевод строки, термины из эпохи пишущих машинок!) Последовательность CRLF также записывают как <code>\r\n</code>, где <code>\r</code> — возврат каретки, а <code>\n</code> — перевод строки. CRLF отделяет строку запроса от остальных данных запроса. Когда CRLF выводится на экран, мы видим начало новой строки, а не явную запись <code>\r\n</code>.</p>
+
+        <p>Глядя на полученные данные, видим: метод — <code>GET</code>, URI запроса — <code>/</code>, версия — <code>HTTP/1.1</code>.</p>
+
+        <p>После строки запроса оставшиеся строки, начиная с <code>Host:</code>, — это <em>заголовки</em> (headers). У запросов <code>GET</code> тела нет.</p>
+
+        <p>Попробуйте сделать запрос из другого браузера или запросить другой адрес, например <code>127.0.0.1:7878/test</code>, и посмотрите, как изменятся данные запроса. Теперь, когда мы знаем, чего хочет браузер, отправим ему данные обратно!</p>
+
+        <h3>Отправка ответа</h3>
+
+        <p>Реализуем отправку данных в ответ на запрос клиента. Ответы имеют следующий формат:</p>
+
+        <pre data-lang="text" data-title="формат HTTP-ответа"><code>HTTP-Version Status-Code Reason-Phrase CRLF
+headers CRLF
+message-body</code></pre>
+
+        <p>Первая строка — <em>строка статуса</em> (status line): версия HTTP, использованная в ответе, числовой код статуса, кратко описывающий результат запроса, и поясняющая фраза (reason phrase). После CRLF идут заголовки, ещё один CRLF, а затем тело ответа.</p>
+
+        <p>Вот пример ответа с версией HTTP 1.1, кодом статуса 200, фразой <code>OK</code>, без заголовков и без тела:</p>
+
+        <pre data-lang="text" data-title="пример HTTP-ответа"><code>HTTP/1.1 200 OK\r\n\r\n</code></pre>
+
+        <p>Код статуса 200 — стандартный ответ об успехе. Это крошечный успешный HTTP-ответ. Давайте запишем его в поток как ответ на успешный запрос. В функции <code>handle_connection</code> уберите <code>println!</code>, который печатал данные запроса, и замените его кодом из листинга 21-3.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-3"><code>use std::{
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let http_request: Vec&lt;_&gt; = buf_reader
+        .lines()
+        .map(|result| result.unwrap())
+        .take_while(|line| !line.is_empty())
+        .collect();
+
+    let response = "HTTP/1.1 200 OK\r\n\r\n";
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.4"><code>fn handle_0_3() {
-    println!("request handled");
+
+        <p>Первая новая строка определяет переменную <code>response</code> с данными успешного ответа. Затем мы вызываем <code>as_bytes</code> у <code>response</code>, чтобы преобразовать строку в байты. Метод <code>write_all</code> у <code>stream</code> принимает <code>&amp;[u8]</code> и отправляет эти байты прямо в соединение. Поскольку операция <code>write_all</code> может завершиться ошибкой, мы, как и раньше, вызываем <code>unwrap</code> на результате. В настоящем приложении здесь стоило бы добавить обработку ошибок.</p>
+
+        <p>Запустим код и сделаем запрос. В терминал мы больше ничего не печатаем, поэтому увидим только вывод Cargo. Загрузив <code>127.0.0.1:7878</code> в браузере, вы получите пустую страницу вместо ошибки. Мы только что вручную приняли HTTP-запрос и отправили ответ!</p>
+
+        <h3>Возвращаем настоящий HTML</h3>
+
+        <p>Реализуем возврат не только пустой страницы. Создайте новый файл <code>hello.html</code> в корне каталога проекта, а не в <code>src</code>. Содержимое может быть любым; в листинге 21-4 показан один из вариантов.</p>
+
+        <pre data-lang="html" data-title="hello.html — листинг 21-4"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+  &lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Hello!&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;Hello!&lt;/h1&gt;
+    &lt;p&gt;Hi from Rust&lt;/p&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+        <p>Это минимальный HTML5-документ с заголовком и парой строк текста. Чтобы возвращать его от сервера при получении запроса, изменим <code>handle_connection</code>, как показано в листинге 21-5: прочитаем HTML-файл, добавим его в ответ как тело и отправим.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-5"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+// --snip--
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let http_request: Vec&lt;_&gt; = buf_reader
+        .lines()
+        .map(|result| result.unwrap())
+        .take_while(|line| !line.is_empty())
+        .collect();
+
+    let status_line = "HTTP/1.1 200 OK";
+    let contents = fs::read_to_string("hello.html").unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.5"><code>fn handle_0_4() {
-    println!("request handled");
+
+        <p>Мы добавили <code>fs</code> в выражение <code>use</code>, чтобы подключить модуль файловой системы из стандартной библиотеки. Код чтения содержимого файла в строку вам уже знаком: мы использовали его при чтении файла в проекте из главы 12 (листинг 12-4).</p>
+
+        <p>Далее с помощью <code>format!</code> добавляем содержимое файла как тело успешного ответа. Чтобы ответ был корректным HTTP-ответом, добавляем заголовок <code>Content-Length</code> со значением размера тела ответа — в данном случае размера <code>hello.html</code>.</p>
+
+        <p>Запустите код командой <code>cargo run</code> и откройте <code>127.0.0.1:7878</code> в браузере: вы должны увидеть отрендеренный HTML.</p>
+
+        <p>Сейчас мы игнорируем данные запроса в <code>http_request</code> и просто безусловно отправляем содержимое HTML-файла. Это значит, что запрос <code>127.0.0.1:7878/something-else</code> тоже вернёт тот же HTML. Пока наш сервер очень ограничен и не делает того, что делает большинство веб-серверов. Мы хотим настраивать ответы в зависимости от запроса и отдавать HTML-файл только для корректного запроса к <code>/</code>.</p>
+
+        <h3>Проверка запроса и выборочный ответ</h3>
+
+        <p>Сейчас веб-сервер вернёт HTML из файла независимо от того, что запросил клиент. Добавим проверку, что браузер запрашивает <code>/</code>, прежде чем возвращать HTML-файл, и вернём ошибку, если запрошено что-то другое. Для этого изменим <code>handle_connection</code>, как показано в листинге 21-6. Новый код сравнивает содержимое полученного запроса с тем, как выглядит запрос к <code>/</code>, и добавляет блоки <code>if</code> и <code>else</code>, чтобы обрабатывать запросы по-разному.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-6"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+// --snip--
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    if request_line == "GET / HTTP/1.1" {
+        let status_line = "HTTP/1.1 200 OK";
+        let contents = fs::read_to_string("hello.html").unwrap();
+        let length = contents.len();
+
+        let response = format!(
+            "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
+        );
+
+        stream.write_all(response.as_bytes()).unwrap();
+    } else {
+        // какой-то другой запрос
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.6"><code>fn handle_0_5() {
-    println!("request handled");
+
+        <p>Нас интересует только первая строка HTTP-запроса, поэтому вместо чтения всего запроса в вектор мы вызываем <code>next</code>, чтобы получить первый элемент итератора. Первый <code>unwrap</code> обрабатывает <code>Option</code> и останавливает программу, если итератор пуст. Второй <code>unwrap</code> обрабатывает <code>Result</code> и делает то же самое, что <code>unwrap</code> внутри <code>map</code> из листинга 21-2.</p>
+
+        <p>Затем мы проверяем, равна ли <code>request_line</code> строке запроса <code>GET</code> к пути <code>/</code>. Если да, блок <code>if</code> возвращает содержимое нашего HTML-файла.</p>
+
+        <p>Если <code>request_line</code> не равна запросу <code>GET / HTTP/1.1</code>, значит мы получили какой-то другой запрос. Код в блоке <code>else</code> мы добавим через мгновение, чтобы отвечать на все остальные запросы.</p>
+
+        <p>Запустите код и запросите <code>127.0.0.1:7878</code> — вы получите HTML из <code>hello.html</code>. Если сделать любой другой запрос, например <code>127.0.0.1:7878/something-else</code>, вы получите ошибку соединения, похожую на ту, что была при запуске кода из листингов 21-1 и 21-2.</p>
+
+        <p>Теперь добавим в блок <code>else</code> код из листинга 21-7, чтобы возвращать ответ со статусом 404, который сообщает, что запрошенный контент не найден. Заодно вернём немного HTML, который браузер покажет пользователю.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-7"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    if request_line == "GET / HTTP/1.1" {
+        let status_line = "HTTP/1.1 200 OK";
+        let contents = fs::read_to_string("hello.html").unwrap();
+        let length = contents.len();
+
+        let response = format!(
+            "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
+        );
+
+        stream.write_all(response.as_bytes()).unwrap();
+    // --snip--
+    } else {
+        let status_line = "HTTP/1.1 404 NOT FOUND";
+        let contents = fs::read_to_string("404.html").unwrap();
+        let length = contents.len();
+
+        let response = format!(
+            "{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}"
+        );
+
+        stream.write_all(response.as_bytes()).unwrap();
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.7"><code>fn handle_0_6() {
-    println!("request handled");
+
+        <p>Здесь ответ содержит строку статуса с кодом 404 и поясняющей фразой <code>NOT FOUND</code>. Тело ответа — HTML из файла <code>404.html</code>. Создайте <code>404.html</code> рядом с <code>hello.html</code>; содержимое может быть любым, например таким, как в листинге 21-8.</p>
+
+        <pre data-lang="html" data-title="404.html — листинг 21-8"><code>&lt;!DOCTYPE html&gt;
+&lt;html lang="en"&gt;
+  &lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;title&gt;Hello!&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;h1&gt;Oops!&lt;/h1&gt;
+    &lt;p&gt;Sorry, I don't know what you're asking for.&lt;/p&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+
+        <p>С этими изменениями запустите сервер снова. Запрос <code>127.0.0.1:7878</code> должен вернуть содержимое <code>hello.html</code>, а любой другой запрос, например <code>127.0.0.1:7878/foo</code>, — HTML ошибки из <code>404.html</code>.</p>
+
+        <h3>Рефакторинг</h3>
+
+        <p>Сейчас блоки <code>if</code> и <code>else</code> сильно повторяются: оба читают файл и записывают его содержимое в поток. Различаются только строка статуса и имя файла. Сделаем код лаконичнее: вынесем различия в отдельные ветви <code>if</code> и <code>else</code>, которые присваивают значения переменным строки статуса и имени файла. Затем эти переменные можно будет использовать без условий при чтении файла и записи ответа. В листинге 21-9 показан результат замены больших блоков <code>if</code> и <code>else</code>.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-9"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+// --snip--
+
+fn handle_connection(mut stream: TcpStream) {
+    // --snip--
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = if request_line == "GET / HTTP/1.1" {
+        ("HTTP/1.1 200 OK", "hello.html")
+    } else {
+        ("HTTP/1.1 404 NOT FOUND", "404.html")
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.8"><code>fn handle_0_7() {
-    println!("request handled");
+
+        <p>Теперь блоки <code>if</code> и <code>else</code> возвращают только подходящие значения строки статуса и имени файла в кортеже. Затем мы деструктурируем этот кортеж, присваивая два значения переменным <code>status_line</code> и <code>filename</code> с помощью шаблона в инструкции <code>let</code>, как обсуждалось в главе 19.</p>
+
+        <p>Ранее дублировавшийся код теперь находится вне блоков <code>if</code> и <code>else</code> и использует переменные <code>status_line</code> и <code>filename</code>. Так проще увидеть разницу между двумя случаями, и если мы захотим изменить чтение файла или запись ответа, менять код придётся только в одном месте. Поведение кода из листинга 21-9 остаётся тем же, что и в листинге 21-7.</p>
+
+        <p>Отлично! Теперь у нас есть простой веб-сервер примерно в 40 строк Rust, который отвечает на один запрос страницей контента, а на все остальные запросы — ответом 404.</p>
+
+        <p>Сейчас сервер работает в одном потоке, то есть может обслуживать только один запрос за раз. Давайте посмотрим, чем это плохо, смоделировав медленный запрос. Затем исправим сервер, чтобы он обрабатывал несколько запросов одновременно.</p>
+
+        <details class="quiz">
+          <summary>Что делает <code>TcpListener::incoming()</code> и почему при подключении браузера можно увидеть несколько сообщений?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он возвращает итератор попыток входящих TCP-соединений; каждое успешное соединение даёт <code>TcpStream</code>. Браузер может запросить не только страницу, но и <code>favicon.ico</code>, повторять попытки при закрытом соединении или заранее открывать несколько соединений. Поэтому один визит в браузере нередко приводит к нескольким соединениям и сообщениям <code>Connection established!</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Зачем в HTTP-ответ добавляют заголовок <code>Content-Length</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он сообщает клиенту размер тела ответа в байтах. Без него браузер не знает, сколько байтов относится к телу, и может некорректно обработать ответ или не понять, когда он закончился. Значение берут как длину строки с содержимым файла: <code>contents.len()</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Почему запрос к <code>/something-else</code> после добавления проверки перестал возвращать <code>hello.html</code>? Что изменилось в коде?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Мы стали читать только первую строку запроса (<code>request_line</code>) и сравнивать её со строкой <code>"GET / HTTP/1.1"</code>. Для любого другого пути условие ложно, и выполняется ветка <code>else</code>, которая возвращает статус 404 и страницу <code>404.html</code>. В рефакторинге листинга 21-9 ветви <code>if</code>/<code>else</code> лишь выбирают пару «строка статуса, имя файла».</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="mnogopotochnyy-server" data-keywords="многопоточный сервер многопоточность thread pool пул потоков ThreadPool Worker worker канал channel mpsc Sender Receiver Job Arc Mutex lock MutexGuard join handle spawn E0433 E0599 E0382 compile error cargo check while let slow request /sleep">Многопоточный сервер</h2>
+
+        <p>Сейчас сервер обрабатывает каждый запрос по очереди: он не начнёт обрабатывать второе соединение, пока не закончит первое. Чем больше запросов приходит, тем менее оптимальным становится такое последовательное выполнение. Если сервер получает запрос, который обрабатывается долго, последующие запросы ждут его завершения, даже если они могли бы обработаться быстро. Это нужно исправить, но сначала посмотрим на проблему в действии.</p>
+
+        <h3>Имитация медленного запроса</h3>
+
+        <p>Посмотрим, как медленный запрос влияет на другие запросы к нашей текущей реализации. В листинге 21-10 добавлена обработка запроса <code>/sleep</code> с имитацией медленного ответа: сервер засыпает на пять секунд перед ответом.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-10"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+// --snip--
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    // --snip--
+
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    // --snip--
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 1.9"><code>fn handle_0_8() {
-    println!("request handled");
+
+        <p>Мы перешли с <code>if</code> на <code>match</code>, раз появился третий случай. Сопоставлять нужно явно со срезом строки <code>request_line</code> (то есть <code>&amp;request_line[..]</code>), чтобы шаблон мог совпадать со строковыми литералами: <code>match</code> не выполняет автоматическое заимствование и разыменование, в отличие от оператора равенства.</p>
+
+        <p>Первая ветка совпадает с блоком <code>if</code> из листинга 21-9. Вторая обрабатывает запрос к <code>/sleep</code>: при его получении сервер спит пять секунд, прежде чем вернуть успешную HTML-страницу. Третья ветка соответствует блоку <code>else</code> из листинга 21-9.</p>
+
+        <p>Видно, насколько примитивен наш сервер: настоящие библиотеки распознают разные запросы куда менее многословно.</p>
+
+        <p>Запустите сервер командой <code>cargo run</code>, а затем откройте два окна браузера: одно на <code>http://127.0.0.1:7878</code>, другое на <code>http://127.0.0.1:7878/sleep</code>. Если несколько раз открыть <code>/</code>, как и раньше, он ответит быстро. Но если открыть <code>/sleep</code>, а затем <code>/</code>, то <code>/</code> будет ждать, пока <code>sleep</code> не проспит все пять секунд, и только тогда загрузится.</p>
+
+        <p>Есть несколько способов не давать запросам выстраиваться за медленным запросом, включая <code>async</code>, который мы разбирали в главе 17. Мы реализуем другой подход — <strong>пул потоков</strong>.</p>
+
+        <h3>Повышение пропускной способности с помощью пула потоков</h3>
+
+        <p><strong>Пул потоков</strong> (thread pool) — это группа заранее запущенных потоков, которые готовы и ждут, чтобы выполнить задание. Когда программа получает новое задание, она назначает его одному из потоков пула, и этот поток обрабатывает задание. Остальные потоки пула доступны для других заданий, приходящих, пока первый поток занят. Закончив задание, поток возвращается в пул свободных потоков и готов к новой работе. Пул потоков позволяет обрабатывать соединения одновременно, повышая пропускную способность сервера.</p>
+
+        <p>Мы ограничим число потоков в пуле небольшим значением, чтобы защититься от DoS-атак. Если бы программа создавала новый поток на каждый входящий запрос, кто-то, отправивший 10 миллионов запросов, мог бы вывести сервер из строя, израсходовав все его ресурсы и остановив обработку запросов.</p>
+
+        <p>Вместо неограниченного порождения потоков у нас будет фиксированное число потоков, ожидающих в пуле. Входящие запросы отправляются в пул на обработку. Пул поддерживает очередь входящих запросов. Каждый поток пула забирает запрос из очереди, обрабатывает его, а затем просит у очереди следующий. При таком дизайне мы можем одновременно обрабатывать до <code>N</code> запросов, где <code>N</code> — число потоков. Если каждый поток занят долгим запросом, следующие запросы всё ещё могут накапливаться в очереди, но количество одновременных долгих запросов, которое мы выдержим, стало больше.</p>
+
+        <p>Это лишь один из многих способов повысить пропускную способность веб-сервера. Другие варианты, которые можно изучить, — модель fork/join, однопоточная асинхронная модель ввода-вывода и многопоточная асинхронная модель ввода-вывода. Если эта тема интересна, почитайте о других решениях и попробуйте их реализовать: в низкоуровневом языке вроде Rust возможны все эти варианты.</p>
+
+        <p>Прежде чем реализовывать пул потоков, обсудим, как должно выглядеть его использование. При проектировании кода полезно сначала написать клиентский интерфейс: описать API так, как вы хотите его вызывать, а уже затем реализовать функциональность внутри этой структуры, а не наоборот. Как и при разработке через тестирование в проекте из главы 12, здесь мы применим <strong>разработку через ошибки компилятора</strong> (compiler-driven development). Мы напишем код, который вызывает нужные функции, а затем посмотрим на ошибки компилятора и определим, что менять дальше. Но сначала рассмотрим приём, который не будем использовать как финальное решение, — отправную точку.</p>
+
+        <h3>Поток на каждый запрос</h3>
+
+        <p>Сначала посмотрим, как выглядел бы код, создающий новый поток для каждого соединения. Как уже говорилось, это не наш окончательный план из-за неограниченного числа потоков, но это отправная точка, чтобы сначала получить работающий многопоточный сервер. Затем добавим пул потоков как улучшение, и контраст между двумя решениями будет заметнее.</p>
+
+        <p>В листинге 21-11 показано изменение <code>main</code>: внутри цикла <code>for</code> для каждого потока запускается новый поток.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-11"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        thread::spawn(|| {
+            handle_connection(stream);
+        });
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Однопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Однопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Однопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="mnogopotochnyy-server" data-keywords="thread pool ThreadPool worker channel Arc Mutex">Многопоточный сервер</h2>
-        <p>Один поток на запрос плохо масштабируется. Пул рабочих потоков получает задания через канал; владельцы очереди и состояния разделяются безопасно, а число потоков ограничено.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 2.1"><code>fn handle_1_0() {
-    println!("request handled");
+
+        <p>Как вы узнали в главе 16, <code>thread::spawn</code> создаёт новый поток и выполняет код замыкания в нём. Если запустить этот код, открыть <code>/sleep</code> в браузере, а затем <code>/</code> ещё в двух вкладках, запросы к <code>/</code> действительно не будут ждать окончания <code>/sleep</code>. Однако, как мы упоминали, со временем это перегрузит систему: потоки создаются без какого-либо ограничения.</p>
+
+        <p>Вы также можете вспомнить из главы 17, что это как раз та ситуация, где по-настоящему раскрываются <code>async</code> и <code>await</code>. Держите это в уме, пока мы строим пул потоков, и подумайте, что выглядело бы иначе или так же при использовании async.</p>
+
+        <h3>Ограниченное число потоков</h3>
+
+        <p>Мы хотим, чтобы пул потоков работал похожим, привычным образом, чтобы переход с потоков на пул потоков не требовал больших изменений в коде, использующем API. В листинге 21-12 показан гипотетический интерфейс структуры <code>ThreadPool</code>, которую мы хотим использовать вместо <code>thread::spawn</code>.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-12"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+    let pool = ThreadPool::new(4);
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        pool.execute(|| {
+            handle_connection(stream);
+        });
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.2"><code>fn handle_1_1() {
-    println!("request handled");
+
+        <p>Мы используем <code>ThreadPool::new</code>, чтобы создать новый пул потоков с настраиваемым числом потоков — в данном случае четырьмя. Затем в цикле <code>for</code> метод <code>pool.execute</code> имеет интерфейс, похожий на <code>thread::spawn</code>: он принимает замыкание, которое пул должен выполнить для каждого потока. Нам нужно реализовать <code>pool.execute</code> так, чтобы он принимал замыкание и передавал его потоку из пула на выполнение. Этот код ещё не скомпилируется, но мы попробуем собрать его, чтобы компилятор подсказал, как исправить.</p>
+
+        <h3>Строим ThreadPool по ошибкам компилятора</h3>
+
+        <p>Внесите изменения из листинга 21-12 в <code>src/main.rs</code> и запустите <code>cargo check</code>, чтобы ошибки компилятора направили разработку. Вот первая ошибка:</p>
+
+        <pre data-lang="console" data-title="терминал — cargo check"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+error[E0433]: cannot find type `ThreadPool` in this scope
+  --&gt; src/main.rs:11:16
+   |
+11 |     let pool = ThreadPool::new(4);
+   |                ^^^^^^^^^^ use of undeclared type `ThreadPool`
+
+For more information about this error, try `rustc --explain E0433`.
+error: could not compile `hello` (bin "hello") due to 1 previous error</code></pre>
+
+        <p>Отлично! Ошибка говорит, что нам нужен тип или модуль <code>ThreadPool</code>, поэтому создадим его. Реализация <code>ThreadPool</code> не зависит от того, какую работу выполняет наш веб-сервер. Поэтому переключим крейт <code>hello</code> с бинарного на библиотечный, чтобы хранить реализацию <code>ThreadPool</code>. После этого пул потоков можно будет использовать как отдельную библиотеку для любых задач, а не только для обслуживания веб-запросов.</p>
+
+        <p>Создайте файл <code>src/lib.rs</code> со следующим содержимым — это простейшее на данный момент определение структуры <code>ThreadPool</code>:</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs"><code>pub struct ThreadPool;</code></pre>
+
+        <p>Затем отредактируйте <code>src/main.rs</code>, чтобы подключить <code>ThreadPool</code> из библиотечного крейта, добавив в начало файла строку <code>use hello::ThreadPool;</code>:</p>
+
+        <pre data-lang="rust" data-title="src/main.rs"><code>use hello::ThreadPool;
+use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+    let pool = ThreadPool::new(4);
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        pool.execute(|| {
+            handle_connection(stream);
+        });
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.3"><code>fn handle_1_2() {
-    println!("request handled");
+
+        <p>Этот код всё ещё не заработает, но давайте проверим его снова, чтобы получить следующую ошибку:</p>
+
+        <pre data-lang="console" data-title="терминал — cargo check"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+error[E0599]: no associated function or constant named `new` found for struct `ThreadPool` in the current scope
+  --&gt; src/main.rs:12:28
+   |
+12 |     let pool = ThreadPool::new(4);
+   |                            ^^^ associated function or constant not found in `ThreadPool`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `hello` (bin "hello") due to 1 previous error</code></pre>
+
+        <p>Эта ошибка говорит, что нам нужно создать ассоциированную функцию <code>new</code> у <code>ThreadPool</code>. Мы также знаем, что <code>new</code> должен принимать один параметр, способный принять <code>4</code>, и возвращать экземпляр <code>ThreadPool</code>. Реализуем простейшую функцию <code>new</code> с такими характеристиками:</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs"><code>pub struct ThreadPool;
+
+impl ThreadPool {
+    pub fn new(size: usize) -&gt; ThreadPool {
+        ThreadPool
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.4"><code>fn handle_1_3() {
-    println!("request handled");
+
+        <p>Мы выбрали <code>usize</code> для параметра <code>size</code>, потому что отрицательное число потоков не имеет смысла. Кроме того, <code>4</code> будет использоваться как число элементов в коллекции потоков, а для этого как раз подходит <code>usize</code> (об этом говорилось в разделе «Целочисленные типы» главы 3).</p>
+
+        <p>Проверим код снова:</p>
+
+        <pre data-lang="console" data-title="терминал — cargo check"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+error[E0599]: no method named `execute` found for struct `ThreadPool` in the current scope
+  --&gt; src/main.rs:17:14
+   |
+17 |         pool.execute(|| {
+   |         -----^^^^^^^ method not found in `ThreadPool`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `hello` (bin "hello") due to 1 previous error</code></pre>
+
+        <p>Теперь ошибка возникает из-за отсутствия метода <code>execute</code> у <code>ThreadPool</code>. Вспомните раздел «Ограниченное число потоков»: мы решили, что пул потоков должен иметь интерфейс, похожий на <code>thread::spawn</code>. Кроме того, мы реализуем <code>execute</code> так, чтобы он принимал переданное замыкание и отдавал его свободному потоку пула.</p>
+
+        <p>Определим метод <code>execute</code> у <code>ThreadPool</code> так, чтобы он принимал замыкание в качестве параметра. Вспомните из главы 13 («Перемещение захваченных значений из замыканий»), что замыкания можно принимать через три трейта: <code>Fn</code>, <code>FnMut</code> и <code>FnOnce</code>. Нужно решить, какой из них использовать. Мы собираемся сделать нечто похожее на реализацию <code>thread::spawn</code> из стандартной библиотеки, поэтому посмотрим, какие ограничения на параметр накладывает её сигнатура. Документация показывает следующее:</p>
+
+        <pre data-lang="rust" data-title="сигнатура thread::spawn"><code>pub fn spawn&lt;F, T&gt;(f: F) -&gt; JoinHandle&lt;T&gt;
+    where
+        F: FnOnce() -&gt; T,
+        F: Send + 'static,
+        T: Send + 'static,</code></pre>
+
+        <p>Нас интересует параметр типа <code>F</code>; параметр <code>T</code> связан с возвращаемым значением и нам сейчас не важен. Видно, что <code>spawn</code> использует <code>FnOnce</code> как ограничение на <code>F</code>. Вероятно, это подходит и нам, ведь в конечном счёте мы передадим аргумент, полученный в <code>execute</code>, в <code>spawn</code>. Уверенность в выборе <code>FnOnce</code> добавляет и то, что поток будет выполнять замыкание запроса только один раз, что соответствует «Once» в <code>FnOnce</code>.</p>
+
+        <p>У параметра <code>F</code> также есть ограничения <code>Send</code> и время жизни <code>'static</code>, которые полезны в нашей ситуации: <code>Send</code> нужен, чтобы передать замыкание из одного потока в другой, а <code>'static</code> — потому что мы не знаем, сколько времени поток будет выполняться. Создадим метод <code>execute</code> у <code>ThreadPool</code>, который принимает обобщённый параметр типа <code>F</code> с этими ограничениями:</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs"><code>pub struct ThreadPool;
+
+impl ThreadPool {
+    // --snip--
+    pub fn new(size: usize) -&gt; ThreadPool {
+        ThreadPool
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.5"><code>fn handle_1_4() {
-    println!("request handled");
+
+        <p>Мы по-прежнему пишем <code>()</code> после <code>FnOnce</code>, потому что этот <code>FnOnce</code> означает замыкание, не принимающее параметров и возвращающее единичный тип <code>()</code>. Как и в определениях функций, тип возвращаемого значения в сигнатуре можно опустить, но скобки нужны даже при отсутствии параметров.</p>
+
+        <p>Снова это простейшая реализация <code>execute</code>: она ничего не делает, но сейчас нам нужно лишь заставить код скомпилироваться. Проверим ещё раз:</p>
+
+        <pre data-lang="console" data-title="терминал — cargo check"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s</code></pre>
+
+        <p>Компилируется! Но заметьте: если запустить <code>cargo run</code> и сделать запрос в браузере, вы увидите те же ошибки, что и в начале главы. Наша библиотека пока даже не вызывает замыкание, переданное в <code>execute</code>.</p>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> «Если компилируется, значит работает» — не всегда</p>
+          <p>О языках со строгим компилятором, таких как Haskell и Rust, иногда говорят: «Если код компилируется, он работает». Это утверждение не универсально. Наш проект компилируется, но не делает абсолютно ничего! В настоящем проекте это было бы подходящим моментом начать писать модульные тесты, проверяющие, что код компилируется и ведёт себя как задумано.</p>
+        </div>
+
+        <p>Кстати, подумайте: что изменилось бы, если бы мы выполняли не замыкание, а будущее (<code>Future</code>)?</p>
+
+        <h3>Проверка числа потоков в new</h3>
+
+        <p>Мы пока ничего не делаем с параметрами <code>new</code> и <code>execute</code>. Реализуем тела этих функций так, как хотим. Начнём с <code>new</code>. Ранее мы выбрали беззнаковый тип для параметра <code>size</code>, потому что пул с отрицательным числом потоков не имеет смысла. Однако пул с нулём потоков тоже не имеет смысла, а ноль — вполне допустимое значение <code>usize</code>. Добавим проверку, что <code>size</code> больше нуля, прежде чем возвращать экземпляр <code>ThreadPool</code>, и заставим программу паниковать при нуле с помощью макроса <code>assert!</code>, как показано в листинге 21-13.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-13"><code>pub struct ThreadPool;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        ThreadPool
+    }
+
+    // --snip--
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.6"><code>fn handle_1_5() {
-    println!("request handled");
+
+        <p>Мы также добавили документацию для <code>ThreadPool</code> в виде doc-комментариев. Обратите внимание: мы следуем хорошей практике документирования и добавляем раздел, где перечислены ситуации, в которых функция может паниковать (об этом говорилось в главе 14). Попробуйте выполнить <code>cargo doc --open</code> и щёлкнуть по структуре <code>ThreadPool</code>, чтобы увидеть, как выглядит сгенерированная документация для <code>new</code>.</p>
+
+        <p>Вместо макроса <code>assert!</code> можно было бы превратить <code>new</code> в <code>build</code> и возвращать <code>Result</code>, как мы делали с <code>Config::build</code> в проекте из главы 12 (листинг 12-9). Но в данном случае мы решили, что попытка создать пул потоков без единого потока должна быть неисправимой ошибкой. Если чувствуете в себе силы, попробуйте написать функцию <code>build</code> с сигнатурой ниже и сравнить её с <code>new</code>:</p>
+
+        <pre data-lang="rust" data-title="альтернативная сигнатура"><code>pub fn build(size: usize) -&gt; Result&lt;ThreadPool, PoolCreationError&gt; {</code></pre>
+
+        <h3>Место для хранения потоков</h3>
+
+        <p>Теперь, когда мы умеем проверять допустимое число потоков, можно создать эти потоки и сохранить их в структуре <code>ThreadPool</code> перед её возвратом. Но как «хранить» поток? Взглянем ещё раз на сигнатуру <code>thread::spawn</code>:</p>
+
+        <pre data-lang="rust" data-title="сигнатура thread::spawn"><code>pub fn spawn&lt;F, T&gt;(f: F) -&gt; JoinHandle&lt;T&gt;
+    where
+        F: FnOnce() -&gt; T,
+        F: Send + 'static,
+        T: Send + 'static,</code></pre>
+
+        <p>Функция <code>spawn</code> возвращает <code>JoinHandle&lt;T&gt;</code>, где <code>T</code> — тип, возвращаемый замыканием. Попробуем использовать <code>JoinHandle</code> и посмотрим, что получится. В нашем случае замыкания, передаваемые в пул потоков, обрабатывают соединение и ничего не возвращают, поэтому <code>T</code> будет единичным типом <code>()</code>.</p>
+
+        <p>Код в листинге 21-14 скомпилируется, но пока не создаёт ни одного потока. Мы изменили определение <code>ThreadPool</code>, чтобы он хранил вектор экземпляров <code>thread::JoinHandle&lt;()&gt;</code>, инициализировали вектор ёмкостью <code>size</code>, завели цикл <code>for</code>, который будет выполнять код создания потоков, и вернули экземпляр <code>ThreadPool</code>, содержащий этот вектор.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-14"><code>use std::thread;
+
+pub struct ThreadPool {
+    threads: Vec&lt;thread::JoinHandle&lt;()&gt;&gt;,
+}
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let mut threads = Vec::with_capacity(size);
+
+        for _ in 0..size {
+            // создаём потоки и сохраняем их в векторе
+        }
+
+        ThreadPool { threads }
+    }
+    // --snip--
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.7"><code>fn handle_1_6() {
-    println!("request handled");
+
+        <p>Мы подключили <code>std::thread</code> в библиотечном крейте, потому что используем <code>thread::JoinHandle</code> как тип элементов вектора в <code>ThreadPool</code>.</p>
+
+        <p>Получив допустимый размер, <code>ThreadPool</code> создаёт новый вектор, способный хранить <code>size</code> элементов. Функция <code>with_capacity</code> делает то же, что и <code>Vec::new</code>, но с важным отличием: она заранее выделяет память в векторе. Поскольку мы знаем, что нужно сохранить <code>size</code> элементов, такая предварительная аллокация чуть эффективнее, чем <code>Vec::new</code>, который перераспределяет память по мере вставки элементов.</p>
+
+        <p>Если снова выполнить <code>cargo check</code>, он должен завершиться успешно.</p>
+
+        <h3>Передача кода из ThreadPool в поток</h3>
+
+        <p>В цикле <code>for</code> листинга 21-14 остался комментарий о создании потоков. Теперь разберёмся, как действительно создавать потоки. Стандартная библиотека предоставляет <code>thread::spawn</code> для создания потоков, и он ожидает получить код, который поток должен выполнить сразу после создания. Но в нашем случае мы хотим создать потоки и заставить их ждать код, который мы отправим позже. В стандартной реализации потоков такого способа нет — придётся реализовать его вручную.</p>
+
+        <p>Мы реализуем это поведение, введя новую структуру данных между <code>ThreadPool</code> и потоками, которая будет управлять новым поведением. Назовём её <code>Worker</code> — распространённый термин в реализациях пулов. <code>Worker</code> забирает код, который нужно выполнить, и запускает его в своём потоке.</p>
+
+        <p>Представьте людей на кухне ресторана: работники ждут, пока от клиентов поступят заказы, а затем отвечают за их приготовление. Вместо хранения вектора экземпляров <code>JoinHandle&lt;()&gt;</code> в пуле потоков мы будем хранить экземпляры структуры <code>Worker</code>. Каждый <code>Worker</code> хранит один экземпляр <code>JoinHandle&lt;()&gt;</code>. Затем реализуем у <code>Worker</code> метод, который принимает замыкание с кодом для выполнения и отправляет его уже запущенному потоку. Также дадим каждому <code>Worker</code> <code>id</code>, чтобы различать экземпляры в пуле при логировании или отладке.</p>
+
+        <p>Вот что будет происходить при создании <code>ThreadPool</code>. Код, отправляющий замыкание в поток, мы реализуем после того, как настроим <code>Worker</code>:</p>
+        <ul>
+          <li>Определить структуру <code>Worker</code>, хранящую <code>id</code> и <code>JoinHandle&lt;()&gt;</code>.</li>
+          <li>Изменить <code>ThreadPool</code>, чтобы он хранил вектор экземпляров <code>Worker</code>.</li>
+          <li>Определить функцию <code>Worker::new</code>, которая принимает номер <code>id</code> и возвращает экземпляр <code>Worker</code> с <code>id</code> и потоком, запущенным с пустым замыканием.</li>
+          <li>В <code>ThreadPool::new</code> использовать счётчик цикла <code>for</code> для генерации <code>id</code>, создать нового <code>Worker</code> с этим <code>id</code> и сохранить <code>Worker</code> в векторе.</li>
+        </ul>
+
+        <p>Если хотите проверить себя, попробуйте внести эти изменения самостоятельно, прежде чем смотреть на код листинга 21-15.</p>
+
+        <p>Готовы? Вот листинг 21-15 с одним из способов сделать описанные изменения.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-15"><code>use std::thread;
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+}
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id));
+        }
+
+        ThreadPool { workers }
+    }
+    // --snip--
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize) -&gt; Worker {
+        let thread = thread::spawn(|| {});
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.8"><code>fn handle_1_7() {
-    println!("request handled");
+
+        <p>Мы переименовали поле в <code>ThreadPool</code> с <code>threads</code> на <code>workers</code>, потому что теперь оно хранит экземпляры <code>Worker</code>, а не <code>JoinHandle&lt;()&gt;</code>. Счётчик цикла <code>for</code> используется как аргумент <code>Worker::new</code>, а каждый новый <code>Worker</code> сохраняется в векторе <code>workers</code>.</p>
+
+        <p>Внешнему коду (например, нашему серверу в <code>src/main.rs</code>) не нужны детали реализации со структурой <code>Worker</code> внутри <code>ThreadPool</code>, поэтому структуру <code>Worker</code> и её функцию <code>new</code> мы делаем приватными. <code>Worker::new</code> использует переданный <code>id</code> и сохраняет экземпляр <code>JoinHandle&lt;()&gt;</code>, созданный запуском нового потока с пустым замыканием.</p>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Если ОС не может создать поток</p>
+          <p>Если операционная система не может создать поток из-за нехватки ресурсов, <code>thread::spawn</code> запаникует. Это заставит паниковать весь сервер, хотя создание части потоков могло успеть. Для простоты такое поведение нормально, но в продакшн-реализации пула потоков, вероятно, стоило бы использовать <code>std::thread::Builder</code> и его метод <code>spawn</code>, возвращающий <code>Result</code>.</p>
+        </div>
+
+        <p>Этот код скомпилируется и сохранит указанное число экземпляров <code>Worker</code>. Но мы всё ещё не обрабатываем замыкание, получаемое в <code>execute</code>. Посмотрим, как сделать это дальше.</p>
+
+        <h3>Отправка запросов потокам через каналы</h3>
+
+        <p>Следующая проблема: замыкания, переданные в <code>thread::spawn</code>, пока абсолютно ничего не делают. Сейчас мы получаем нужное замыкание в методе <code>execute</code>, но при создании каждого <code>Worker</code> в <code>thread::spawn</code> нужно передать замыкание, которое будет выполняться. Мы хотим, чтобы созданные структуры <code>Worker</code> брали код для выполнения из очереди, хранящейся в <code>ThreadPool</code>, и отправляли его своему потоку.</p>
+
+        <p>Каналы, которые мы изучили в главе 16 — простой способ связи между двумя потоками, — идеально подойдут для этой задачи. Используем канал как очередь заданий: <code>execute</code> будет отправлять задание из <code>ThreadPool</code> экземплярам <code>Worker</code>, а те — в свой поток. Вот план:</p>
+        <ul>
+          <li><code>ThreadPool</code> создаст канал и сохранит отправителя.</li>
+          <li>Каждый <code>Worker</code> сохранит получателя.</li>
+          <li>Мы создадим новую структуру <code>Job</code>, которая будет хранить замыкания, отправляемые по каналу.</li>
+          <li>Метод <code>execute</code> отправит задание через отправителя.</li>
+          <li>В своём потоке <code>Worker</code> будет в цикле читать из получателя и выполнять замыкания полученных заданий.</li>
+        </ul>
+
+        <p>Начнём с создания канала в <code>ThreadPool::new</code> и сохранения отправителя в экземпляре <code>ThreadPool</code>, как показано в листинге 21-16. Структура <code>Job</code> пока ничего не хранит, но будет типом элемента, который мы отправляем по каналу.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-16"><code>use std::{sync::mpsc, thread};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+struct Job;
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id));
+        }
+
+        ThreadPool { workers, sender }
+    }
+    // --snip--
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize) -&gt; Worker {
+        let thread = thread::spawn(|| {});
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 2.9"><code>fn handle_1_8() {
-    println!("request handled");
+
+        <p>В <code>ThreadPool::new</code> мы создаём новый канал, а пул сохраняет отправителя. Это успешно скомпилируется.</p>
+
+        <p>Теперь попробуем передать получателя канала каждому <code>Worker</code> при создании пула. Мы хотим использовать получатель в потоке, который запускает <code>Worker</code>, поэтому сошлёмся на параметр <code>receiver</code> в замыкании. Код в листинге 21-17 ещё не скомпилируется.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-17"><code>use std::{sync::mpsc, thread};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+struct Job;
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, receiver));
+        }
+
+        ThreadPool { workers, sender }
+    }
+    // --snip--
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
+}
+
+// --snip--
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: mpsc::Receiver&lt;Job&gt;) -&gt; Worker {
+        let thread = thread::spawn(|| {
+            receiver;
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Многопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Многопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Многопоточный сервер»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <h2 id="korrektnoe-zavershenie" data-keywords="graceful shutdown Drop join handle signal">Корректное завершение</h2>
-        <p>Сигнал завершения закрывает канал, рабочие потоки заканчивают текущую работу и join-ятся. Так сервер не обрывает ответ и не оставляет ресурсы.</p>
-        <div class="table-wrap"><table><thead><tr><th>Шаг</th><th>Зачем</th></tr></thead><tbody><tr><td>Проверить</td><td>Сделать ошибку явной и понятной</td></tr><tr><td>Запустить</td><td>Убедиться, что поведение соответствует контракту</td></tr></tbody></table></div>
-        <pre data-lang="rust" data-title="пример 3.1"><code>fn handle_2_0() {
-    println!("request handled");
+
+        <p>Мы сделали небольшие и понятные изменения: передаём получатель в <code>Worker::new</code>, а затем используем его внутри замыкания.</p>
+
+        <p>При попытке проверить этот код мы получаем такую ошибку:</p>
+
+        <pre data-lang="console" data-title="терминал — ошибка E0382"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+error[E0382]: use of moved value: `receiver`
+  --&gt; src/lib.rs:26:42
+   |
+21 |         let (sender, receiver) = mpsc::channel();
+   |                      -------- move occurs because `receiver` has type `std::sync::mpsc::Receiver&lt;Job&gt;`, which does not implement the `Copy` trait
+...
+25 |         for id in 0..size {
+   |         ----------------- inside of this loop
+26 |             workers.push(Worker::new(id, receiver));
+   |                                          ^^^^^^^^ value moved here, in previous iteration of loop
+   |
+note: consider changing this parameter type in method `new` to borrow instead if owning the value isn't necessary
+  --&gt; src/lib.rs:47:33
+   |
+47 |     fn new(id: usize, receiver: mpsc::Receiver&lt;Job&gt;) -&gt; Worker {
+   |        --- in this method       ^^^^^^^^^^^^^^^^^^^ this parameter takes ownership of the value
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `hello` (lib) due to 1 previous error</code></pre>
+
+        <p>Код пытается передать <code>receiver</code> нескольким экземплярам <code>Worker</code>. Это не сработает: как вы помните из главы 16, реализация канала в Rust — «несколько производителей, один потребитель» (multiple producer, single consumer). Поэтому просто клонировать потребляющий конец канала нельзя. И нам не нужно отправлять сообщение несколько раз нескольким потребителям: нам нужен один список сообщений и несколько экземпляров <code>Worker</code>, чтобы каждое сообщение обрабатывалось ровно один раз.</p>
+
+        <p>Кроме того, извлечение задания из очереди канала изменяет <code>receiver</code>, поэтому потокам нужен безопасный способ разделять и изменять получатель; иначе возможны гонки данных (как в главе 16).</p>
+
+        <p>Вспомните потокобезопасные умные указатели из главы 16: чтобы разделить владение между несколькими потоками и разрешить потокам изменять значение, нужно использовать <code>Arc&lt;Mutex&lt;T&gt;&gt;</code>. Тип <code>Arc</code> позволит нескольким экземплярам <code>Worker</code> владеть получателем, а <code>Mutex</code> обеспечит, что только один <code>Worker</code> за раз получает задание из получателя. В листинге 21-18 показаны необходимые изменения.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-18"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+// --snip--
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+struct Job;
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool { workers, sender }
+    }
+
+    // --snip--
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+    }
+}
+
+// --snip--
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        // --snip--
+        let thread = thread::spawn(|| {
+            receiver;
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.2"><code>fn handle_2_1() {
-    println!("request handled");
+
+        <p>В <code>ThreadPool::new</code> мы помещаем получатель в <code>Arc</code> и <code>Mutex</code>. Для каждого нового <code>Worker</code> клонируем <code>Arc</code>, увеличивая счётчик ссылок, чтобы экземпляры <code>Worker</code> разделяли владение получателем.</p>
+
+        <p>С этими изменениями код компилируется! Дело идёт!</p>
+
+        <h3>Реализация метода execute</h3>
+
+        <p>Наконец реализуем метод <code>execute</code> у <code>ThreadPool</code>. Также превратим <code>Job</code> из структуры в псевдоним типа для трейт-объекта, который хранит тип замыкания, принимаемого <code>execute</code>. Как обсуждалось в разделе «Псевдонимы типов» главы 20, псевдонимы позволяют сокращать длинные типы. Смотрите листинг 21-19.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-19"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+// --snip--
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    // --snip--
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool { workers, sender }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.send(job).unwrap();
+    }
+}
+
+// --snip--
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(|| {
+            receiver;
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.3"><code>fn handle_2_2() {
-    println!("request handled");
+
+        <p>Создав новый экземпляр <code>Job</code> из замыкания, полученного в <code>execute</code>, мы отправляем это задание в передающий конец канала. Мы вызываем <code>unwrap</code> у <code>send</code> на случай ошибки отправки. Она возможна, например, если мы остановим выполнение всех потоков, и принимающий конец перестанет принимать новые сообщения. Сейчас остановить потоки нельзя: они продолжают работать, пока существует пул. <code>unwrap</code> мы используем потому, что знаем — сбой не произойдёт, хотя компилятор этого не знает.</p>
+
+        <p>Но мы ещё не закончили! В <code>Worker</code> замыкание, передаваемое в <code>thread::spawn</code>, по-прежнему лишь ссылается на принимающий конец канала. Вместо этого замыкание должно бесконечно забирать задания у получающей стороны канала и выполнять их. Внесём изменение из листинга 21-20 в <code>Worker::new</code>.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-20"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool { workers, sender }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.send(job).unwrap();
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+// --snip--
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            loop {
+                let job = receiver.lock().unwrap().recv().unwrap();
+
+                println!("Worker {id} got a job; executing.");
+
+                job();
+            }
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.4"><code>fn handle_2_3() {
-    println!("request handled");
+
+        <p>Здесь мы сначала вызываем <code>lock</code> у <code>receiver</code>, чтобы захватить мьютекс, а затем <code>unwrap</code>, чтобы запаниковать при любой ошибке. Захват блокировки может завершиться ошибкой, если мьютекс «отравлен» (poisoned): это происходит, когда другой поток запаниковал, удерживая блокировку, вместо того чтобы её освободить. В такой ситуации вызвать <code>unwrap</code> и позволить этому потоку запаниковать — правильное действие. Можете заменить этот <code>unwrap</code> на <code>expect</code> с понятным вам сообщением об ошибке.</p>
+
+        <p>Если блокировка мьютекса получена, вызываем <code>recv</code>, чтобы принять <code>Job</code> из канала. Последний <code>unwrap</code> также пропускает возможные ошибки здесь: они возникают, если поток, владеющий отправителем, был остановлен, — аналогично тому, как <code>send</code> возвращает <code>Err</code>, если получатель остановлен.</p>
+
+        <p>Вызов <code>recv</code> блокирующий, поэтому, если задания ещё нет, текущий поток будет ждать, пока задание появится. <code>Mutex&lt;T&gt;</code> гарантирует, что только один поток <code>Worker</code> одновременно пытается запросить задание.</p>
+
+        <p>Наш пул потоков теперь работает! Запустите <code>cargo run</code> и сделайте несколько запросов:</p>
+
+        <pre data-lang="console" data-title="терминал — cargo run"><code>$ cargo run
+   Compiling hello v0.1.0 (file:///projects/hello)
+warning: field `workers` is never read
+ --&gt; src/lib.rs:7:5
+  |
+6 | pub struct ThreadPool {
+  |            ---------- field in this struct
+7 |     workers: Vec&lt;Worker&gt;,
+  |     ^^^^^^^
+  |
+  = note: `#[warn(dead_code)]` on by default
+
+warning: fields `id` and `thread` are never read
+  --&gt; src/lib.rs:48:5
+   |
+47 | struct Worker {
+   |        ------ fields in this struct
+48 |     id: usize,
+   |     ^^
+49 |     thread: thread::JoinHandle&lt;()&gt;,
+   |     ^^^^^^
+
+warning: `hello` (lib) generated 2 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.91s
+     Running `target/debug/hello`
+Worker 0 got a job; executing.
+Worker 2 got a job; executing.
+Worker 1 got a job; executing.
+Worker 3 got a job; executing.
+Worker 0 got a job; executing.
+Worker 2 got a job; executing.
+Worker 1 got a job; executing.
+Worker 3 got a job; executing.
+Worker 0 got a job; executing.
+Worker 2 got a job; executing.</code></pre>
+
+        <p>Успех! Теперь у нас есть пул потоков, который асинхронно выполняет соединения. Создаётся никогда больше четырёх потоков, поэтому система не перегрузится, даже если сервер получит много запросов. Если сделать запрос к <code>/sleep</code>, сервер сможет обслуживать другие запросы, выполняя их в другом потоке.</p>
+
+        <div class="callout note">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Почему несколько вкладок с /sleep могут грузиться по очереди</p>
+          <p>Если открыть <code>/sleep</code> одновременно в нескольких окнах браузера, они могут загружаться по одному с интервалом в пять секунд. Некоторые браузеры выполняют повторные экземпляры одного и того же запроса последовательно из-за кэширования. Это ограничение не связано с нашим веб-сервером.</p>
+        </div>
+
+        <p>Сейчас хороший момент остановиться и подумать: как изменился бы код листингов 21-18, 21-19 и 21-20, если бы вместо замыкания для работы мы использовали будущие значения (<code>Future</code>)? Какие типы изменились бы? Как бы выглядели сигнатуры методов, если бы они вообще изменились? Какие части кода остались бы прежними?</p>
+
+        <h3>Почему не while let</h3>
+
+        <p>После изучения цикла <code>while let</code> в главах 17 и 19 вы можете удивиться, почему мы не написали код потока <code>Worker</code> так, как показано в листинге 21-21.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-21"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool { workers, sender }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.send(job).unwrap();
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+// --snip--
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            while let Ok(job) = receiver.lock().unwrap().recv() {
+                println!("Worker {id} got a job; executing.");
+
+                job();
+            }
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.5"><code>fn handle_2_4() {
-    println!("request handled");
+
+        <p>Этот код компилируется и запускается, но не даёт нужного поведения потоков: медленный запрос всё равно заставит другие запросы ждать обработки. Причина довольно тонкая: у структуры <code>Mutex</code> нет публичного метода <code>unlock</code>, потому что владение блокировкой основано на времени жизни <code>MutexGuard&lt;T&gt;</code> внутри <code>LockResult&lt;MutexGuard&lt;T&gt;&gt;</code>, который возвращает метод <code>lock</code>. Заимствователь на этапе компиляции затем проверяет правило: к ресурсу, защищённому <code>Mutex</code>, нельзя обратиться, не удерживая блокировку. Однако такая реализация может привести к тому, что блокировка удерживается дольше, чем задумано, если не следить за временем жизни <code>MutexGuard&lt;T&gt;</code>.</p>
+
+        <p>Код в листинге 21-20 с <code>let job = receiver.lock().unwrap().recv().unwrap();</code> работает потому, что при использовании <code>let</code> любые временные значения в выражении справа от знака равенства немедленно уничтожаются по завершении инструкции <code>let</code>. А вот <code>while let</code> (как и <code>if let</code> и <code>match</code>) не уничтожает временные значения до конца соответствующего блока. В листинге 21-21 блокировка остаётся удерживаемой на всё время вызова <code>job()</code>, поэтому другие экземпляры <code>Worker</code> не могут получать задания.</p>
+
+        <div class="callout pitfall">
+          <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Ловушка: время жизни временного значения в while let</p>
+          <p>Выражение <code>receiver.lock().unwrap().recv()</code> создаёт <code>MutexGuard</code>, который живёт до конца области видимости. В <code>while let</code> тело цикла входит в эту область, поэтому мьютекс остаётся захваченным, пока выполняется <code>job()</code>. В варианте с <code>let job = ...;</code> временный <code>MutexGuard</code> уничтожается в конце инструкции <code>let</code>, до вызова <code>job()</code>, — и рабочие потоки действительно работают параллельно.</p>
+        </div>
+
+        <details class="quiz">
+          <summary>Почему сервер с <code>thread::spawn</code> на каждый запрос считается опасным решением?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он не ограничивает число потоков. Если сервер получает очень много запросов, будет создано огромное количество потоков, которые израсходуют память и ресурсы операционной системы и могут полностью остановить обработку запросов. Пул потоков ограничивает число одновременно работающих потоков фиксированным значением.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Зачем в пуле потоков одновременно используются <code>Arc</code>, <code>Mutex</code>, <code>Box&lt;dyn FnOnce() + Send + 'static&gt;</code> и канал <code>mpsc</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Канал передаёт задания от <code>ThreadPool</code> рабочим потокам. <code>Arc</code> позволяет нескольким <code>Worker</code> разделять владение одним получателем <code>Receiver</code>. <code>Mutex</code> разрешает только одному рабочему потоку за раз брать задание из получателя. <code>Box&lt;dyn FnOnce() + Send + 'static&gt;</code> хранит замыкание в куче как трейт-объект, который можно один раз вызвать и безопасно передать в другой поток.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Почему вариант с <code>while let Ok(job) = receiver.lock().unwrap().recv()</code> ломает параллельность?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Временное значение <code>MutexGuard</code>, созданное при вызове <code>lock()</code>, в <code>while let</code> живёт до конца всего блока цикла, включая тело с вызовом <code>job()</code>. Пока один рабочий поток выполняет задание, мьютекс остаётся захваченным, и остальные рабочие не могут добраться до <code>recv()</code>. В коде с <code>let job = ...;</code> временный guard уничтожается в конце инструкции <code>let</code>, до выполнения задания.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <h2 id="korrektnoe-zavershenie" data-keywords="корректное завершение graceful shutdown cleanup очистка Drop join JoinHandle sender Option take drain Vec::drain E0507 ctrl-C take(2) остановка сервера">Корректное завершение</h2>
+
+        <p>Код из листинга 21-20 асинхронно отвечает на запросы с помощью пула потоков, как мы и задумывали. Мы получаем предупреждения о полях <code>workers</code>, <code>id</code> и <code>thread</code>, которые напрямую не используются, — это напоминание, что мы пока ничего не очищаем. Когда мы останавливаем главный поток не самым изящным способом, нажатием <code>Ctrl-C</code>, все остальные потоки тоже немедленно останавливаются, даже если находятся в середине обслуживания запроса.</p>
+
+        <p>Далее мы реализуем трейт <code>Drop</code>, чтобы вызвать <code>join</code> для каждого потока пула: потоки смогут завершить начатые запросы, прежде чем закроются. Затем реализуем способ сообщить потокам, что нужно перестать принимать новые запросы и завершиться. Чтобы увидеть этот код в действии, изменим сервер так, чтобы он принимал только два запроса, а затем корректно завершал работу пула потоков.</p>
+
+        <p>Одно замечание по ходу дела: всё это не затрагивает части кода, отвечающие за выполнение замыканий, поэтому при использовании пула потоков для асинхронного рантайма всё было бы так же.</p>
+
+        <h3>Реализация Drop для ThreadPool</h3>
+
+        <p>Начнём с реализации <code>Drop</code> для пула потоков. При уничтожении пула все его потоки должны присоединиться (<code>join</code>), чтобы гарантированно завершить работу. В листинге 21-22 показана первая попытка реализации <code>Drop</code>; этот код ещё не вполне работает.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-22"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: mpsc::Sender&lt;Job&gt;,
+}
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool { workers, sender }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.send(job).unwrap();
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        for worker in &amp;mut self.workers {
+            println!("Shutting down worker {}", worker.id);
+
+            worker.thread.join().unwrap();
+        }
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            loop {
+                let job = receiver.lock().unwrap().recv().unwrap();
+
+                println!("Worker {id} got a job; executing.");
+
+                job();
+            }
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.6"><code>fn handle_2_5() {
-    println!("request handled");
+
+        <p>Сначала мы проходим циклом по всем <code>workers</code> пула потоков. Используем <code>&amp;mut</code>, потому что <code>self</code> — изменяемая ссылка, и нам также нужно иметь возможность изменять <code>worker</code>. Для каждого <code>worker</code> печатаем сообщение о том, что конкретный экземпляр <code>Worker</code> завершается, а затем вызываем <code>join</code> у потока этого экземпляра. Если вызов <code>join</code> не удаётся, мы используем <code>unwrap</code>, чтобы Rust запаниковал и перешёл к неаккуратному завершению.</p>
+
+        <p>Вот ошибка, которую мы получим при компиляции этого кода:</p>
+
+        <pre data-lang="console" data-title="терминал — ошибка E0507"><code>$ cargo check
+    Checking hello v0.1.0 (file:///projects/hello)
+error[E0507]: cannot move out of `worker.thread` which is behind a mutable reference
+  --&gt; src/lib.rs:52:13
+   |
+52 |             worker.thread.join().unwrap();
+   |             ^^^^^^^^^^^^^ ------ `worker.thread` moved due to this method call
+   |             |
+   |             move occurs because `worker.thread` has type `JoinHandle&lt;()&gt;`, which does not implement the `Copy` trait
+   |
+note: `std::thread::JoinHandle::&lt;T&gt;::join` takes ownership of the receiver `self`, which moves `worker.thread`
+  --&gt; /rustc/58cf8f9c35b355199727627d07ae34a4e2846d67/library/std/src/thread/join_handle.rs:149:16
+
+For more information about this error, try `rustc --explain E0507`.
+error: could not compile `hello` (lib) due to 1 previous error</code></pre>
+
+        <p>Ошибка сообщает, что вызвать <code>join</code> нельзя, потому что у нас есть только изменяемое заимствование каждого <code>worker</code>, а <code>join</code> забирает владение своим аргументом. Чтобы решить эту проблему, нужно переместить поток из экземпляра <code>Worker</code>, владеющего <code>thread</code>, чтобы <code>join</code> мог потребить поток. Один из способов — тот же приём, что мы использовали в листинге 18-15. Если бы <code>Worker</code> хранил <code>Option&lt;thread::JoinHandle&lt;()&gt;&gt;</code>, можно было бы вызвать метод <code>take</code> у <code>Option</code>, чтобы переместить значение из варианта <code>Some</code> и оставить на его месте <code>None</code>. Иными словами, работающий <code>Worker</code> имел бы <code>Some</code> в поле <code>thread</code>, а при очистке <code>Worker</code> мы бы заменяли <code>Some</code> на <code>None</code>, чтобы у <code>Worker</code> не осталось потока.</p>
+
+        <p>Однако единственный раз, когда это понадобилось бы, — при уничтожении <code>Worker</code>. Взамен пришлось бы иметь дело с <code>Option&lt;thread::JoinHandle&lt;()&gt;&gt;</code> везде, где мы обращаемся к <code>worker.thread</code>. Идиоматичный Rust использует <code>Option</code> довольно часто, но когда вы заворачиваете в <code>Option</code> то, что, как вы знаете, всегда будет присутствовать, как обходной путь, стоит поискать альтернативные подходы, чтобы сделать код чище и менее подверженным ошибкам.</p>
+
+        <p>В данном случае есть лучшая альтернатива — метод <code>Vec::drain</code>. Он принимает диапазон, указывающий, какие элементы удалить из вектора, и возвращает итератор по этим элементам. Передача диапазона <code>..</code> удалит все значения из вектора.</p>
+
+        <p>Исправленная реализация <code>Drop</code> выглядит так:</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — исправленная реализация Drop"><code>impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        for worker in self.workers.drain(..) {
+            println!("Shutting down worker {}", worker.id);
+
+            worker.thread.join().unwrap();
+        }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.7"><code>fn handle_2_6() {
-    println!("request handled");
+
+        <p>Это устраняет ошибку компилятора и не требует других изменений в коде. Заметим: поскольку <code>drop</code> может вызываться при панике, <code>unwrap</code> тоже может запаниковать и вызвать двойную панику, которая немедленно аварийно завершает программу и прерывает любую очистку. Для учебной программы это нормально, но в продакшн-коде так делать не рекомендуется.</p>
+
+        <h3>Сигнал потокам остановиться и не слушать задания</h3>
+
+        <p>Со всеми внесёнными изменениями код компилируется без предупреждений. Но плохая новость: он пока не работает так, как мы хотим. Ключ — в логике замыканий, выполняемых потоками экземпляров <code>Worker</code>. Сейчас мы вызываем <code>join</code>, но это не остановит потоки, потому что они бесконечно крутятся в <code>loop</code> в поисках заданий. Если попытаться уничтожить <code>ThreadPool</code> с текущей реализацией <code>drop</code>, главный поток заблокируется навсегда, ожидая завершения первого потока.</p>
+
+        <p>Чтобы исправить это, нужно изменить реализацию <code>drop</code> у <code>ThreadPool</code>, а затем — цикл в <code>Worker</code>.</p>
+
+        <p>Сначала изменим реализацию <code>drop</code> у <code>ThreadPool</code> так, чтобы явно уничтожить <code>sender</code> перед ожиданием завершения потоков. В листинге 21-23 показаны изменения в <code>ThreadPool</code> для явного уничтожения <code>sender</code>. В отличие от потока, здесь нам действительно нужен <code>Option</code>, чтобы иметь возможность переместить <code>sender</code> из <code>ThreadPool</code> с помощью <code>Option::take</code>.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-23"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: Option&lt;mpsc::Sender&lt;Job&gt;&gt;,
+}
+// --snip--
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        // --snip--
+
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool {
+            workers,
+            sender: Some(sender),
+        }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.as_ref().unwrap().send(job).unwrap();
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        drop(self.sender.take());
+
+        for worker in self.workers.drain(..) {
+            println!("Shutting down worker {}", worker.id);
+
+            worker.thread.join().unwrap();
+        }
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            loop {
+                let job = receiver.lock().unwrap().recv().unwrap();
+
+                println!("Worker {id} got a job; executing.");
+
+                job();
+            }
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <pre data-lang="rust" data-title="пример 3.8"><code>fn handle_2_7() {
-    println!("request handled");
+
+        <p>Уничтожение <code>sender</code> закрывает канал, что означает, что больше сообщений не будет отправлено. Когда это происходит, все вызовы <code>recv</code>, которые экземпляры <code>Worker</code> делают в бесконечном цикле, возвращают ошибку. В листинге 21-24 мы меняем цикл <code>Worker</code> так, чтобы корректно выходить из цикла в этом случае: тогда потоки завершатся, когда реализация <code>drop</code> у <code>ThreadPool</code> вызовет для них <code>join</code>.</p>
+
+        <pre data-lang="rust" data-title="src/lib.rs — листинг 21-24"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: Option&lt;mpsc::Sender&lt;Job&gt;&gt;,
+}
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool {
+            workers,
+            sender: Some(sender),
+        }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.as_ref().unwrap().send(job).unwrap();
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        drop(self.sender.take());
+
+        for worker in self.workers.drain(..) {
+            println!("Shutting down worker {}", worker.id);
+
+            worker.thread.join().unwrap();
+        }
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: thread::JoinHandle&lt;()&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            loop {
+                let message = receiver.lock().unwrap().recv();
+
+                match message {
+                    Ok(job) =&gt; {
+                        println!("Worker {id} got a job; executing.");
+
+                        job();
+                    }
+                    Err(_) =&gt; {
+                        println!("Worker {id} disconnected; shutting down.");
+                        break;
+                    }
+                }
+            }
+        });
+
+        Worker { id, thread }
+    }
 }</code></pre>
-        <details class="quiz"><summary>Что важно помнить в разделе «Корректное завершение»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Корректное завершение»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <details class="quiz"><summary>Что важно помнить в разделе «Корректное завершение»?</summary><div class="quiz-body"><p class="answer-label">Ответ</p><p>Проверяйте контракт, владение данными и корректное завершение операции.</p></div></details>
-        <div class="keypoints"><h2>Что запомнить</h2><ul><li><strong>Пункт 1.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 2.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 3.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 4.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 5.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 6.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 7.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li><li><strong>Пункт 8.</strong> Маленькие компоненты проще проверять, тестировать и безопасно завершать.</li></ul></div>
-        <div class="callout tip"><p class="callout-title"><span class="ico">💡</span> Куда дальше</p><p>Продолжайте практиковаться: документация и исходный код стандартной библиотеки закрепят материал.</p></div>
+
+        <p>Чтобы увидеть этот код в действии, изменим <code>main</code> так, чтобы он принимал только два запроса, а затем корректно завершал сервер, как показано в листинге 21-25.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — листинг 21-25"><code>use hello::ThreadPool;
+use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+    let pool = ThreadPool::new(4);
+
+    for stream in listener.incoming().take(2) {
+        let stream = stream.unwrap();
+
+        pool.execute(|| {
+            handle_connection(stream);
+        });
+    }
+
+    println!("Shutting down.");
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" =&gt; ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" =&gt; {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ =&gt; ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
+}</code></pre>
+
+        <p>В реальном веб-сервере вы бы не хотели, чтобы он завершался после обслуживания всего двух запросов. Этот код лишь демонстрирует, что корректное завершение и очистка работают.</p>
+
+        <p>Метод <code>take</code> определён в трейте <code>Iterator</code> и ограничивает итерацию первыми двумя элементами. <code>ThreadPool</code> выйдет из области видимости в конце <code>main</code>, и тогда выполнится реализация <code>drop</code>.</p>
+
+        <p>Запустите сервер командой <code>cargo run</code> и сделайте три запроса. Третий запрос должен завершиться ошибкой, а в терминале вы увидите примерно такой вывод:</p>
+
+        <pre data-lang="console" data-title="терминал — корректное завершение"><code>$ cargo run
+   Compiling hello v0.1.0 (file:///projects/hello)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running `target/debug/hello`
+Worker 0 got a job; executing.
+Shutting down.
+Shutting down worker 0
+Worker 3 got a job; executing.
+Worker 1 disconnected; shutting down.
+Worker 2 disconnected; shutting down.
+Worker 3 disconnected; shutting down.
+Worker 0 disconnected; shutting down.
+Shutting down worker 1
+Shutting down worker 2
+Shutting down worker 3</code></pre>
+
+        <p>Порядок идентификаторов и сообщений <code>Worker</code> у вас может отличаться. По выводу видно, как работает код: экземпляры <code>Worker</code> 0 и 3 получили первые два запроса. После второго соединения сервер перестал принимать соединения, и реализация <code>Drop</code> у <code>ThreadPool</code> начала выполняться ещё до того, как <code>Worker 3</code> приступил к заданию. Уничтожение <code>sender</code> отключает все экземпляры <code>Worker</code> и сообщает им, что пора завершаться. Каждый <code>Worker</code> печатает сообщение при отключении, после чего пул потоков вызывает <code>join</code>, ожидая завершения каждого потока.</p>
+
+        <p>Обратите внимание на любопытный момент в этом конкретном выполнении: пул уничтожил <code>sender</code>, и прежде чем какой-либо <code>Worker</code> получил ошибку, мы попытались присоединить <code>Worker 0</code>. <code>Worker 0</code> ещё не успел получить ошибку от <code>recv</code>, поэтому главный поток заблокировался в ожидании завершения <code>Worker 0</code>. Тем временем <code>Worker 3</code> получил задание, а затем все потоки получили ошибку. Когда <code>Worker 0</code> завершился, главный поток дождался остальных экземпляров <code>Worker</code>. К этому моменту они уже вышли из циклов и остановились.</p>
+
+        <p>Поздравляем! Проект завершён: у нас есть базовый веб-сервер, использующий пул потоков для асинхронных ответов. Мы умеем корректно завершать сервер, очищая все потоки пула.</p>
+
+        <div class="callout terms">
+          <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: корректное завершение (graceful shutdown)</p>
+          <p>Остановка сервера, при которой он перестаёт принимать новую работу, но даёт уже начатым задачам завершиться, а затем освобождает потоки и другие ресурсы. В нашем случае сигналом служит закрытие канала: отправитель уничтожается, <code>recv</code> в рабочих потоках возвращает ошибку, потоки выходят из цикла, а <code>Drop</code> дожидается их через <code>join</code>.</p>
+        </div>
+
+        <h3>Полный код проекта</h3>
+
+        <p>Ниже приведён полный код для справки. В окончательном варианте библиотеки поле <code>thread</code> у <code>Worker</code> обёрнуто в <code>Option&lt;thread::JoinHandle&lt;()&gt;&gt;</code>, а в <code>Drop</code> используется <code>worker.thread.take()</code> с последующим <code>if let Some(thread)</code> — ещё один аккуратный способ извлечь владение <code>JoinHandle</code> без <code>drain</code>. Поведение при этом то же самое.</p>
+
+        <pre data-lang="rust" data-title="src/main.rs — полный код"><code>use hello::ThreadPool;
+use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+    let pool = ThreadPool::new(4);
+
+    for stream in listener.incoming().take(2) {
+        let stream = stream.unwrap();
+
+        pool.execute(|| {
+            handle_connection(stream);
+        });
+    }
+
+    println!("Shutting down.");
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" =&gt; ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" =&gt; {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ =&gt; ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
+}</code></pre>
+
+        <pre data-lang="rust" data-title="src/lib.rs — полный код"><code>use std::{
+    sync::{Arc, Mutex, mpsc},
+    thread,
+};
+
+pub struct ThreadPool {
+    workers: Vec&lt;Worker&gt;,
+    sender: Option&lt;mpsc::Sender&lt;Job&gt;&gt;,
+}
+
+type Job = Box&lt;dyn FnOnce() + Send + 'static&gt;;
+
+impl ThreadPool {
+    /// Create a new ThreadPool.
+    ///
+    /// The size is the number of threads in the pool.
+    ///
+    /// # Panics
+    ///
+    /// The `new` function will panic if the size is zero.
+    pub fn new(size: usize) -&gt; ThreadPool {
+        assert!(size &gt; 0);
+
+        let (sender, receiver) = mpsc::channel();
+
+        let receiver = Arc::new(Mutex::new(receiver));
+
+        let mut workers = Vec::with_capacity(size);
+
+        for id in 0..size {
+            workers.push(Worker::new(id, Arc::clone(&amp;receiver)));
+        }
+
+        ThreadPool {
+            workers,
+            sender: Some(sender),
+        }
+    }
+
+    pub fn execute&lt;F&gt;(&amp;self, f: F)
+    where
+        F: FnOnce() + Send + 'static,
+    {
+        let job = Box::new(f);
+
+        self.sender.as_ref().unwrap().send(job).unwrap();
+    }
+}
+
+impl Drop for ThreadPool {
+    fn drop(&amp;mut self) {
+        drop(self.sender.take());
+
+        for worker in &amp;mut self.workers {
+            println!("Shutting down worker {}", worker.id);
+
+            if let Some(thread) = worker.thread.take() {
+                thread.join().unwrap();
+            }
+        }
+    }
+}
+
+struct Worker {
+    id: usize,
+    thread: Option&lt;thread::JoinHandle&lt;()&gt;&gt;,
+}
+
+impl Worker {
+    fn new(id: usize, receiver: Arc&lt;Mutex&lt;mpsc::Receiver&lt;Job&gt;&gt;&gt;) -&gt; Worker {
+        let thread = thread::spawn(move || {
+            loop {
+                let message = receiver.lock().unwrap().recv();
+
+                match message {
+                    Ok(job) =&gt; {
+                        println!("Worker {id} got a job; executing.");
+
+                        job();
+                    }
+                    Err(_) =&gt; {
+                        println!("Worker {id} disconnected; shutting down.");
+                        break;
+                    }
+                }
+            }
+        });
+
+        Worker {
+            id,
+            thread: Some(thread),
+        }
+    }
+}</code></pre>
+
+        <h3>Что можно улучшить дальше</h3>
+
+        <p>На этом можно было бы остановиться, но вот несколько идей, как продолжить развивать проект:</p>
+        <ul>
+          <li>Добавить больше документации к <code>ThreadPool</code> и его публичным методам.</li>
+          <li>Написать тесты функциональности библиотеки.</li>
+          <li>Заменить вызовы <code>unwrap</code> на более надёжную обработку ошибок.</li>
+          <li>Использовать <code>ThreadPool</code> для какой-нибудь задачи помимо обслуживания веб-запросов.</li>
+          <li>Найти крейт пула потоков на crates.io и реализовать похожий веб-сервер с его помощью, а затем сравнить API и надёжность с нашим пулом.</li>
+          <li>Заменить обработку запросов на <code>async</code>/<code>await</code> с асинхронным рантаймом и сравнить подходы.</li>
+        </ul>
+
+        <h3>Итог книги</h3>
+
+        <p>Отличная работа! Вы добрались до конца книги. Спасибо, что прошли этот путь по Rust вместе с нами. Теперь вы готовы реализовывать собственные проекты на Rust и помогать в проектах других людей. Помните, что вокруг вас есть дружелюбное сообщество Rustaceans, которые с радостью помогут с любыми трудностями на вашем пути в Rust.</p>
+
+        <details class="quiz">
+          <summary>Почему в <code>Drop</code> для <code>ThreadPool</code> сначала уничтожают <code>sender</code>, а уже потом вызывают <code>join</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Если сначала вызвать <code>join</code>, рабочие потоки будут бесконечно ждать новые задания в цикле <code>loop</code>, и <code>join</code> никогда не завершится. Уничтожение <code>sender</code> закрывает канал: <code>recv</code> возвращает ошибку, рабочие потоки выходят из цикла, после чего <code>join</code> благополучно дожидается их завершения. Поле <code>sender</code> хранится как <code>Option</code>, чтобы его можно было забрать через <code>take()</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Что означает ошибка <code>E0507: cannot move out of worker.thread which is behind a mutable reference</code> и как её обходят?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>join</code> забирает <code>JoinHandle</code> по значению, а в цикле <code>for worker in &amp;mut self.workers</code> у нас только изменяемая ссылка на <code>worker</code>, поэтому переместить поле <code>thread</code> наружу нельзя. Решения: использовать <code>Vec::drain(..)</code> и получить владение элементами <code>Worker</code>, либо хранить <code>thread</code> как <code>Option&lt;JoinHandle&lt;()&gt;&gt;</code> и извлекать его методом <code>take()</code> перед вызовом <code>join</code>.</p>
+          </div>
+        </details>
+
+        <details class="quiz">
+          <summary>Почему сервер с <code>.take(2)</code> корректно останавливается после двух запросов, а третий запрос завершается ошибкой?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>take(2)</code> ограничивает итератор <code>incoming()</code> двумя элементами, поэтому цикл <code>for</code> завершается после двух соединений и выходит из <code>main</code>. При выходе из области видимости <code>ThreadPool</code> вызывается <code>Drop</code>: он закрывает канал, дожидается рабочих потоков и освобождает ресурсы. Новые подключения больше не принимаются, поэтому третий запрос получает ошибку соединения.</p>
+          </div>
+        </details>
+
+        <!-- ============================================================ -->
+        <div class="keypoints">
+          <h2>Что запомнить</h2>
+          <ul>
+            <li><strong>TCP и HTTP.</strong> <code>TcpListener::bind</code> привязывается к адресу и порту, <code>incoming()</code> даёт поток подключений <code>TcpStream</code>. HTTP — текстовый протокол поверх TCP: строка запроса (<code>GET / HTTP/1.1</code>), заголовки, пустая строка и тело; ответ начинается со строки статуса (<code>HTTP/1.1 200 OK</code>) и заголовка <code>Content-Length</code>.</li>
+            <li><strong>Чтение запроса.</strong> <code>BufReader</code> реализует <code>BufRead</code> с методом <code>lines()</code>; строки читают до пустой, потому что браузер завершает заголовки двумя переводами строк. Для маршрутизации достаточно первой строки <code>request_line</code>.</li>
+            <li><strong>Ответы и 404.</strong> Успешный ответ возвращает <code>hello.html</code> с кодом 200, а для остальных путей — <code>404.html</code> с кодом 404. Рефакторинг сводит различия к паре <code>(status_line, filename)</code>, а <code>match</code> по срезу <code>&amp;request_line[..]</code> добавляет маршрут <code>/sleep</code>.</li>
+            <li><strong>Однопоточность и медленный запрос.</strong> Сервер по очереди обрабатывает соединения, поэтому <code>/sleep</code> блокирует остальные запросы на пять секунд. <code>thread::spawn</code> на каждый запрос решает проблему параллельности, но позволяет исчерпать ресурсы системы.</li>
+            <li><strong>Пул потоков.</strong> <code>ThreadPool::new(size)</code> проверяет <code>size &gt; 0</code>, создаёт <code>size</code> рабочих <code>Worker</code> и хранит отправителя канала <code>mpsc::Sender&lt;Job&gt;</code>. Задание — это <code>Box&lt;dyn FnOnce() + Send + 'static&gt;</code>; <code>execute</code> упаковывает замыкание в <code>Job</code> и отправляет его в канал.</li>
+            <li><strong>Общий получатель.</strong> <code>mpsc::Receiver</code> нельзя клонировать, поэтому его оборачивают в <code>Arc&lt;Mutex&lt;Receiver&lt;Job&gt;&gt;&gt;</code>: <code>Arc</code> делит владение между рабочими, <code>Mutex</code> пропускает к очереди только один поток за раз.</li>
+            <li><strong>Время жизни MutexGuard.</strong> В <code>let job = receiver.lock().unwrap().recv().unwrap();</code> замок отпускается в конце инструкции <code>let</code> до вызова <code>job()</code>. В <code>while let Ok(job) = ...</code> временный <code>MutexGuard</code> живёт до конца тела цикла, поэтому блокировка удерживается во время выполнения задания и параллельность пропадает.</li>
+            <li><strong>Graceful shutdown.</strong> <code>Drop</code> для <code>ThreadPool</code> уничтожает <code>sender</code> (<code>Option::take</code>), закрывая канал. Рабочие видят ошибку <code>recv</code>, выходят из цикла и печатают <code>disconnected</code>, после чего <code>join</code> дожидается каждого потока. Поля <code>workers</code>, <code>id</code> и <code>thread</code> перестают быть «мёртвым кодом» именно потому, что участвуют в очистке.</li>
+          </ul>
+        </div>
+
+        <div class="callout tip">
+          <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
+          <p>Вы прошли всю книгу и собрали собственный HTTP-сервер с пулом потоков: он принимает TCP-соединения, разбирает строку запроса, отдаёт HTML и 404, параллельно обслуживает запросы и корректно завершается. Дальше можно изучить готовые крейты вроде <code>tokio</code> и веб-фреймворки, почитать документацию стандартной библиотеки, написать тесты для <code>ThreadPool</code> и заменить <code>unwrap</code> на полноценную обработку ошибок. Главное — пробовать свои проекты: теперь у вас есть база, чтобы разбираться в чужом коде и вносить вклад в сообщество Rust.</p>
+        </div>
       </article>
 
       <nav class="chapter-nav" id="chapter-nav" aria-label="Соседние главы"></nav>

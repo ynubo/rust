@@ -350,9 +350,11 @@ fn main() {
         <h3>Совпадения должны быть исчерпывающими</h3>
         <p>Уберите ветвь <code>None</code> — и код не скомпилируется:</p>
 
-        <pre data-lang="rust" data-title="не скомпилируется"><code>fn plus_one(x: Option&lt;i32&gt;) -&gt; Option&lt;i32&gt; {
-    match x {
-        Some(i) =&gt; Some(i + 1),
+        <pre data-lang="rust" data-title="не скомпилируется"><code>fn main() {
+    fn plus_one(x: Option&lt;i32&gt;) -&gt; Option&lt;i32&gt; {
+        match x {
+            Some(i) =&gt; Some(i + 1),
+        }
     }
 }</code></pre>
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
@@ -519,7 +521,7 @@ if let Coin::Quarter(state) = coin {
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: <code>let...else</code></p>
-          <p>Синтаксис <code>let ШАБЛОН = ВЫРАЖЕНИЕ else { ... };</code>. В отличие от <code>if let</code>, здесь есть только ветвь <code>else</code> — и она <strong>обязана</strong> прервать выполнение (вернуть значение, <code>return</code>, <code>break</code> или <code>continue</code>). Если шаблон совпал, переменные из него живут в окружающей области видимости.</p>
+          <p>Синтаксис <code>let ШАБЛОН = ВЫРАЖЕНИЕ else { ... };</code>. В отличие от <code>if let</code>, здесь есть только ветвь <code>else</code> — и она <strong>обязана</strong> прервать выполнение текущей функции или цикла (<code>return</code>, <code>break</code>, <code>continue</code> или <code>panic!</code>). Если шаблон совпал, переменные из него живут в окружающей области видимости.</p>
         </div>
 
         <div class="table-wrap">

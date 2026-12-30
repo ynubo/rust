@@ -233,7 +233,7 @@ fn main() {
 
         <p>Структура <code>Screen</code> хранит компоненты в <code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code>, а её метод <code>run</code> просто проходит по вектору и вызывает <code>draw</code> у каждого элемента. При этом <code>Screen</code> не знает и не хочет знать, что именно лежит внутри очередного <code>Box</code>.</p>
 
-        <pre data-lang="rust" data-title="src/lib.rs — экран с трейт-объектами"><code>pub trait Draw {
+        <pre data-lang="rust" data-title="src/lib.rs — экран с трейт-объектами и Button"><code>pub trait Draw {
     fn draw(&amp;self);
 }
 
@@ -247,11 +247,23 @@ impl Screen {
             component.draw();
         }
     }
+}
+
+pub struct Button {
+    pub width: u32,
+    pub height: u32,
+    pub label: String,
+}
+
+impl Draw for Button {
+    fn draw(&amp;self) {
+        // здесь была бы отрисовка кнопки
+    }
 }</code></pre>
 
-        <p>Компоненты могут быть разнородными: в одном векторе лежат <code>Box::new(SelectBox { ... })</code> и <code>Box::new(Button { ... })</code>, если оба типа реализуют <code>Draw</code>. Это и есть то, ради чего нужны трейт-объекты: один экземпляр <code>Screen</code> обслуживает несколько конкретных типов одновременно. Добавим кнопку и свою реализацию трейта:</p>
+        <p>Компоненты могут быть разнородными: в одном векторе лежат <code>Box::new(SelectBox { ... })</code> и <code>Box::new(Button { ... })</code>, если оба типа реализуют <code>Draw</code>. Это и есть то, ради чего нужны трейт-объекты: один экземпляр <code>Screen</code> обслуживает несколько конкретных типов одновременно. Библиотека уже определяет <code>Button</code> и реализует для него <code>Draw</code>, а пользовательский крейт добавляет свой <code>SelectBox</code>:</p>
 
-        <pre data-lang="rust" data-title="src/main.rs — Button и SelectBox реализуют Draw"><code>use gui::{Button, Draw, Screen};
+        <pre data-lang="rust" data-title="src/main.rs — SelectBox реализует Draw, Button приходит из gui"><code>use gui::{Button, Draw, Screen};
 
 struct SelectBox {
     width: u32,
@@ -262,12 +274,6 @@ struct SelectBox {
 impl Draw for SelectBox {
     fn draw(&amp;self) {
         // здесь была бы отрисовка выпадающего списка
-    }
-}
-
-impl Draw for Button {
-    fn draw(&amp;self) {
-        // здесь была бы отрисовка кнопки
     }
 }
 
@@ -353,7 +359,7 @@ impl&lt;T: Draw&gt; Screen&lt;T&gt; {
         </div>
 
         <h3>Порог объекта и срезы</h3>
-        <p>Трейт-объект можно создать не из любого трейта. Действуют правила <strong>dyn-совместимости</strong> (dyn compatibility), которые раньше называли «порогом объекта» (object safety). Чтобы <code>dyn Trait</code> был возможен, трейт не должен, например, возвращать <code>Self</code> по значению, иметь обобщённые методы без указания конкретных типов или требовать <code>Sized</code>. Полный список правил выходит за рамки главы и приведён в справочнике Rust.</p>
+        <p>Трейт-объект можно создать не из любого трейта. Действуют правила <strong>dyn-совместимости</strong> (dyn compatibility), которые раньше называли <em>object safety</em> (пригодность трейта для трейт-объектов). Чтобы <code>dyn Trait</code> был возможен, трейт не должен, например, возвращать <code>Self</code> по значению, иметь обобщённые методы без указания конкретных типов или требовать <code>Sized</code>. Полный список правил выходит за рамки главы и приведён в справочнике Rust.</p>
 
         <p>Ограничение <code>Sized</code> связано с тем, что размер трейт-объекта неизвестен. Такие типы называют <strong>динамически размерными</strong> (dynamically sized types) или <code>DST</code>. Кроме <code>dyn Trait</code>, к ним относятся срезы <code>[T]</code> и строковый срез <code>str</code>: у них нет фиксированного размера, поэтому их всегда используют за указателем — <code>&amp;[T]</code>, <code>&amp;str</code>, <code>Box&lt;[T]&gt;</code>. Подробнее о <code>Sized</code> и DST рассказывается в главе 20.</p>
 
@@ -682,7 +688,7 @@ fn main() {
             <li><strong>Трейт-объект</strong> пишется как <code>dyn Trait</code> и всегда живёт за указателем: <code>Box&lt;dyn Trait&gt;</code>, <code>&amp;dyn Trait</code>, <code>&amp;mut dyn Trait</code>, <code>Rc&lt;dyn Trait&gt;</code>. Он хранит указатель на данные и указатель на таблицу методов.</li>
             <li>Трейт-объект <strong>стирает конкретный тип</strong>: через него доступны только методы трейта, зато в <code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code> можно смешивать любые реализующие <code>Draw</code> типы. Компилятор проверяет трейт заранее — ошибка <code>E0277</code>.</li>
             <li><strong>Мономорфизация</strong> обобщений даёт статическую диспетчеризацию и отдельную копию кода на каждый тип. <strong>Трейт-объекты</strong> дают одну реализацию и динамическую диспетчеризацию: вызов идёт через таблицу методов, поэтому его нельзя встроить.</li>
-            <li><code>dyn Trait</code> — динамически размерный тип (DST), как <code>[T]</code> и <code>str</code>. Не всякий трейт допускает трейт-объект: действуют правила dyn-совместимости (object safety).</li>
+            <li><code>dyn Trait</code> — динамически размерный тип (DST), как <code>[T]</code> и <code>str</code>. Не всякий трейт допускает трейт-объект: действуют правила dyn-совместимости (ранее — object safety).</li>
             <li><strong>Паттерн состояния</strong> можно реализовать через <code>Option&lt;Box&lt;dyn State&gt;&gt;</code> и <code>self: Box&lt;Self&gt;</code>, но в Rust его часто заменяет <code>enum State</code> с <code>match</code>: без кучи и виртуальных вызовов, с явными переходами.</li>
             <li><strong>Состояние в типах</strong> (typestate) идёт дальше: <code>DraftPost</code>, <code>PendingReviewPost</code> и <code>Post</code> с методами, потребляющими <code>self</code>, делают неверные переходы ошибкой компиляции. Цена — больше типов и shadowing в вызывающем коде.</li>
             <li>Выбор подхода — это компромисс: <code>dyn Trait</code> даёт расширяемость, <code>enum</code> — простоту и скорость, типобезопасность — раннее обнаружение ошибок. Не тащите ООП-паттерны в Rust автоматически, используйте сильные стороны владения и типов.</li>

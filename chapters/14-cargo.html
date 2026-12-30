@@ -89,7 +89,7 @@
         <p>У Cargo есть два профиля, которые вы уже видели в выводе сборки:</p>
 
         <ul>
-          <li><strong><code>dev</code></strong> — используется командой <code>cargo build</code> (и <code>cargo run</code>, <code>cargo test</code>). Настроен на удобную разработку: компилируется быстро, код работает медленнее, но содержит отладочную информацию.</li>
+          <li><strong><code>dev</code></strong> — используется командами <code>cargo build</code> и <code>cargo run</code>; профиль <code>test</code>, который применяет <code>cargo test</code>, наследует его настройки. Настроен на удобную разработку: компилируется быстро, код работает медленнее, но содержит отладочную информацию.</li>
           <li><strong><code>release</code></strong> — используется командой <code>cargo build --release</code>. Настроен на выпуск: компилируется дольше, зато код работает быстрее и занимает меньше места.</li>
         </ul>
 
@@ -126,7 +126,7 @@ opt-level = 3</code></pre>
               <tr><td>Скорость программы</td><td>ниже</td><td>выше</td></tr>
               <tr><td>Размер бинарника</td><td>больше</td><td>меньше</td></tr>
               <tr><td>Отладка и backtrace</td><td>удобные, с номерами строк</td><td>символов нет, читать труднее</td></tr>
-              <tr><td>Когда используется</td><td><code>cargo build</code>, <code>cargo run</code>, <code>cargo test</code></td><td><code>cargo build --release</code>, <code>cargo install</code></td></tr>
+              <tr><td>Когда используется</td><td><code>cargo build</code>, <code>cargo run</code>; <code>cargo test</code> — через наследующий профиль <code>test</code></td><td><code>cargo build --release</code>, <code>cargo install</code>; <code>cargo bench</code> — через наследующий профиль <code>bench</code></td></tr>
             </tbody>
           </table>
         </div>
@@ -403,7 +403,7 @@ license = "MIT OR Apache-2.0"
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Что попадёт в пакет</p>
-          <p>Cargo включает в архив только файлы, нужные для сборки, и игнорирует <code>target</code>. Список можно дополнительно ограничить полем <code>include</code> или исключить полем <code>exclude</code> в <code>[package]</code>. После упаковки обязательно просмотрите содержимое: в архив не должны попасть ключи, пароли и прочие секреты.</p>
+          <p>Cargo включает в архив исходники пакета (обычно файлы под контролем версий), игнорируя <code>target</code> и файлы из <code>.gitignore</code>. Список можно дополнительно ограничить полем <code>include</code> или исключить полем <code>exclude</code> в <code>[package]</code>. После упаковки обязательно просмотрите содержимое: в архив не должны попасть ключи, пароли и прочие секреты.</p>
         </div>
 
         <h3>Публикация</h3>
@@ -585,7 +585,7 @@ rand = "0.10.1"</code></pre>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: workspace (рабочее пространство)</p>
-          <p>Набор пакетов, у которых общие корневой <code>Cargo.toml</code> с секцией <code>[workspace]</code>, файл <code>Cargo.lock</code> и каталог <code>target</code>. Пакеты перечисляются в <code>members</code>; общие зависимости автоматически выравниваются по версиям.</p>
+          <p>Набор пакетов, у которых общие корневой <code>Cargo.toml</code> с секцией <code>[workspace]</code>, файл <code>Cargo.lock</code> и каталог <code>target</code>. Пакеты перечисляются в <code>members</code>; совместимые версии зависимостей получают общие записи в корневом <code>Cargo.lock</code>.</p>
         </div>
 
         <h3>Тесты в рабочем пространстве</h3>
@@ -661,7 +661,7 @@ running 0 tests</code></pre>
         <!-- ============================================================ -->
         <h2 id="ustanovka" data-keywords="установка программ cargo install бинарные крейты binary target ripgrep --path --root PATH .cargo/bin cargo uninstall обновление установка из crates.io расширения">Установка программ</h2>
 
-        <p>Команда <code>cargo install</code> устанавливает и запускает <strong>бинарные крейты</strong> (binary crates) — программы, написанные на Rust и опубликованные на crates.io. Это не замена системному менеджеру пакетов (apt, dnf, brew): это удобный способ поставить инструмент, которым поделился другой разработчик. Устанавливать можно только пакеты, у которых есть <strong>бинарная цель</strong> (binary target): файл <code>src/main.rs</code> или другая цель, указанная в манифесте. Библиотечный крейт сам по себе не запускается. Обычно крейт пишет в README, библиотека это, программа или и то и другое.</p>
+        <p>Команда <code>cargo install</code> устанавливает <strong>бинарные крейты</strong> (binary crates) — программы, написанные на Rust и опубликованные на crates.io, — чтобы ими можно было пользоваться локально. Это не замена системному менеджеру пакетов (apt, dnf, brew): это удобный способ поставить инструмент, которым поделился другой разработчик. Устанавливать можно только пакеты, у которых есть <strong>бинарная цель</strong> (binary target): файл <code>src/main.rs</code> или другая цель, указанная в манифесте. Библиотечный крейт сам по себе не запускается. Обычно крейт пишет в README, библиотека это, программа или и то и другое.</p>
 
         <h3>Где оказываются программы</h3>
         <p>Все установленные бинарники попадают в подкаталог <code>bin</code> каталога установки. Если Rust поставлен через rustup.rs без особых настроек, это <code>$HOME/.cargo/bin</code>. Убедитесь, что этот каталог есть в <code>$PATH</code>, иначе команды не будут находиться:</p>
@@ -697,7 +697,7 @@ $ cargo install --path .
 # Установить конкретную версию
 $ cargo install ripgrep --version 14.1.1
 
-# Установить несколько бинарников пакета или с переопределением
+# Установить с версиями зависимостей из Cargo.lock
 $ cargo install ripgrep --locked</code></pre>
 
         <p><code>--locked</code> велит Cargo использовать версии из <code>Cargo.lock</code>, чтобы не получить неожиданно новые зависимости. Установить сам Cargo-инструмент можно и из git-репозитория — флагом <code>--git</code>.</p>

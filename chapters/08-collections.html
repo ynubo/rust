@@ -563,8 +563,8 @@ println!("{map:?}"); // {"world": 2, "hello": 1, "wonderful": 1}</code></pre>
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Что попробовать</p>
           <ul>
             <li>По списку чисел найдите медиану и моду (чаще всего встречающееся значение).</li>
-            <li>Переведите строки на «поросячью латынь»: первую согласную перенесите в конец и добавьте <code>ay</code>; слова на гласную получают <code>hay</code> в конец. Не забудьте про UTF-8.</li>
-            <li>Сделайте текстовый интерфейс учёта сотрудников: «Add Amir to Sales» добавляет человека в отдел, а запрос печатает сотрудников отдела по алфавиту. Пригодятся <code>HashMap</code> и <code>Vec</code>.</li>
+            <li>Переведите строки на «поросячью латынь»: первую согласную перенесите в конец, добавьте <code>-ay</code> (<code>first</code> → <code>irst-fay</code>); слова на гласную получают <code>-hay</code> в конец (<code>apple</code> → <code>apple-hay</code>). Не забудьте про UTF-8.</li>
+            <li>Сделайте текстовый интерфейс учёта сотрудников: «Add Amir to Sales» добавляет человека в отдел, а запрос печатает сотрудников отдела или всех сотрудников компании по отделам в алфавитном порядке. Пригодятся <code>HashMap</code> и <code>Vec</code>.</li>
           </ul>
         </div>
 
@@ -582,10 +582,10 @@ println!("{map:?}"); // {"world": 2, "hello": 1, "wonderful": 1}</code></pre>
         </div>
 
         <details class="quiz">
-          <summary>Что сделает <code>scores.entry("Blue").or_insert(50);</code>, если ключ <code>"Blue"</code> уже есть со значением <code>10</code>?</summary>
+          <summary>Что сделает <code>scores.entry(String::from("Blue")).or_insert(50);</code>, если ключ <code>"Blue"</code> уже есть со значением <code>10</code>?</summary>
           <div class="quiz-body">
             <p class="answer-label">Ответ</p>
-            <p>Ничего не изменит: значение <code>50</code> вставляется только при отсутствии ключа. Метод вернёт <code>&amp;mut 10</code>, но если им не пользоваться, таблица останется прежней.</p>
+            <p>Ничего не изменит: значение <code>50</code> вставляется только при отсутствии ключа. Метод вернёт изменяемую ссылку на значение <code>10</code>, но если ею не пользоваться, таблица останется прежней.</p>
           </div>
         </details>
 

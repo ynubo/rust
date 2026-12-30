@@ -180,7 +180,7 @@ In file sample.txt</code></pre>
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
      Running `target/debug/minigrep`
 
-thread 'main' panicked at src/main.rs:5:23:
+thread 'main' panicked at src/main.rs:6:18:
 index out of bounds: the len is 1 but the index is 1
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</code></pre>
 
@@ -398,7 +398,7 @@ To an admiring bog!</code></pre>
         <p>С <code>expect</code> любая проблема с файлом приводит к панике. Сообщение об ошибке <code>io::Error</code> при этом приклеивается к нашему тексту:</p>
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo run -- the missing.txt
-thread 'main' panicked at src/main.rs:12:10:
+thread 'main' panicked at src/main.rs:14:10:
 Should have been able to read the file: Os { code: 2, kind: NotFound, message: "No such file or directory" }
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</code></pre>
 

@@ -244,7 +244,7 @@ pub struct Asparagus {}</code></pre>
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> <code>mod</code> и <code>pub mod</code> — не одно и то же</p>
-          <p>Без <code>pub</code> модуль <code>garden</code> был бы приватним, и строка <code>use crate::garden::...</code> не скомпилировалась бы: снаружи к нему нельзя обратиться. <code>pub</code> делает модуль видимым для родителя, но его содержимое всё равно остаётся приватным, пока вы не пометите его отдельно. Подробнее — в разделе о путях.</p>
+          <p>Без <code>pub</code> модуль <code>garden</code> не входил бы в публичный API: внешний код не смог бы к нему обратиться. Но внутри того же крейта строка <code>use crate::garden::...</code> в корне скомпилируется и без <code>pub</code>, если <code>vegetables</code> и <code>Asparagus</code> помечены <code>pub</code>. А <code>pub</code> у модуля открывает только сам модуль — его содержимое всё равно остаётся приватным, пока вы не пометите элементы отдельно. Подробнее — в разделе о путях.</p>
         </div>
 
         <details class="quiz">
@@ -338,10 +338,10 @@ pub fn eat_at_restaurant() {
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo build
 error[E0603]: function `add_to_waitlist` is private
-  --&gt; src/lib.rs:10:37
-   |
-10 |     crate::front_of_house::hosting::add_to_waitlist();
-   |                                     ^^^^^^^^^^^^^^^ private function</code></pre>
+ --&gt; src/lib.rs:8:37
+  |
+8 |     crate::front_of_house::hosting::add_to_waitlist();
+  |                                     ^^^^^^^^^^^^^^^ private function</code></pre>
 
         <p>Модуль <code>hosting</code> теперь доступен, но функция внутри него — нет. <code>pub</code> на модуле открывает только сам модуль, а не его содержимое. Нужно пометить и функцию:</p>
 

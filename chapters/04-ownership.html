@@ -467,7 +467,7 @@ The length of 'hello' is 5.</code></pre>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь</p>
-          <p><strong>Ссылка</strong> (reference) <code>&amp;T</code> — указатель на значение типа <code>T</code>, принадлежащее кому-то другому. В отличие от обычного указателя, ссылка гарантированно указывает на корректное значение нужного типа, пока её используют. <strong>Заимствование</strong> (borrowing) — создание ссылки. <strong>Разыменование</strong> (dereference) — противоположная операция, получить значение по ссылке с помощью <code>*</code> (подробнее — в главе 15).</p>
+          <p><strong>Ссылка</strong> (reference) <code>&amp;T</code> — указатель на значение типа <code>T</code>, принадлежащее кому-то другому. В отличие от обычного указателя, ссылка гарантированно указывает на корректное значение нужного типа на протяжении всего времени жизни ссылки. <strong>Заимствование</strong> (borrowing) — создание ссылки. <strong>Разыменование</strong> (dereference) — противоположная операция, получить значение по ссылке с помощью <code>*</code> (подробнее — в главе 15).</p>
         </div>
 
         <p>Важно: изменять то, что взяли в долг без разрешения, нельзя. Попробуем:</p>
@@ -685,6 +685,7 @@ help: instead, you are more likely to want to return an owned value
 
         <h3>Задача: первое слово в строке</h3>
         <p>Напишем функцию, которая получает строку со словами через пробел и возвращает первое слово. Если пробела нет, значит, слово одно — возвращаем строку целиком.</p>
+        <p>В этом разделе для простоты мы предполагаем, что строка состоит только из ASCII-символов; подробнее об UTF-8 — в главе 8.</p>
         <p>Сначала попробуем без срезов и вернём <strong>индекс</strong> конца слова:</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>fn first_word(s: &amp;String) -&gt; usize {
@@ -791,14 +792,14 @@ help: instead, you are more likely to want to return an owned value
 error[E0502]: cannot borrow `s` as mutable because it is also borrowed as immutable
   --&gt; src/main.rs:6:5
    |
-6  |     let word = first_word(&amp;s);
+4  |     let word = first_word(&amp;s);
    |                           -- immutable borrow occurs here
-8  |     s.clear(); // error!
+6  |     s.clear(); // error!
    |     ^^^^^^^^^ mutable borrow occurs here
-10 |     println!("the first word is: {word}");
+8  |     println!("the first word is: {word}");
    |                                   ---- immutable borrow later used here</code></pre>
 
-        <p>Компилятор видит: <code>word</code> — неизменяемая ссылка на <code>s</code>, которая используется в <code>println!</code> позже. А <code>clear()</code> требует изменяемой ссылки. Правила заимствования не разрешают им сосуществовать — и ошибка находится ещё при компиляции, а не на просторе продакшена.</p>
+        <p>Компилятор видит: <code>word</code> — неизменяемая ссылка на <code>s</code>, которая используется в <code>println!</code> позже. А <code>clear()</code> требует изменяемой ссылки. Правила заимствования не разрешают им сосуществовать — и ошибка находится ещё при компиляции, а не в продакшене.</p>
 
         <h3>Строковые литералы — это тоже срезы</h3>
         <p>Теперь можно точно объяснить, что такое литерал:</p>

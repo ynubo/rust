@@ -227,8 +227,14 @@ rand = "0.10.1"</code></pre>
     Updating crates.io index
      Locking 8 packages to latest Rust 1.96.0 compatible versions
   Downloaded rand_core v0.10.1
+  Downloaded chacha20 v0.10.1
   Downloaded rand v0.10.1
   Downloaded 3 crates (162.9KiB) in 0.59s
+   Compiling libc v0.2.186
+   Compiling rand_core v0.10.1
+   Compiling getrandom v0.4.3
+   Compiling cfg-if v1.0.4
+   Compiling chacha20 v0.10.1
    Compiling rand v0.10.1
    Compiling guessing_game v0.1.0 (file:///projects/guessing_game)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.03s</code></pre>
@@ -266,12 +272,13 @@ fn main() {
         <ul>
           <li><code>use rand::prelude::*;</code> подключает самое нужное из крейта <code>rand</code>. Звёздочка <code>*</code> означает «всё из этого модуля».</li>
           <li><code>rand::rng()</code> возвращает генератор случайных чисел.</li>
-          <li><code>.random_range(1..=100)</code> — метод генератора: он выбирает случайное число из диапазона. Запись <code>1..=100</code> означает «от 1 до 100 включительно».</li>
+          <li><code>.random_range(1..=100)</code> — метод генератора, определённый трейтом <code>RngExt</code> из <code>rand::prelude</code>: он выбирает случайное число из диапазона. Запись <code>1..=100</code> означает «от 1 до 100 включительно».</li>
           <li><code>println!("The secret number is: {secret_number}");</code> печатает загаданное число. Это отладочная строка: она помогает проверить игру, но в финальной версии её не будет — иначе какая же это игра.</li>
         </ul>
 
         <p>Запустите программу пару раз — секретное число каждый раз будет другим:</p>
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
+   Compiling guessing_game v0.1.0 (file:///projects/guessing_game)
     Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.02s
      Running `target/debug/guessing_game`
 Guess the number!
@@ -618,7 +625,7 @@ fn main() {
             <li>Многие операции возвращают <code>Result</code> с вариантами <code>Ok</code> и <code>Err</code>; <code>.expect("...")</code> при ошибке завершает программу с сообщением.</li>
             <li>Строка превращается в число через <code>guess.trim().parse()</code>; тип указывают аннотацией, например <code>let guess: u32</code>.</li>
             <li><code>cmp</code> возвращает <code>Ordering::Less</code>, <code>Greater</code> или <code>Equal</code>, а <code>match</code> выбирает ветку по значению.</li>
-            <li>Зависимости перечисляются в <code>Cargo.toml</code>; <code>rand = "0.10.1"</code> означает совместимые версии от 0.10.1 до 0.11.0.</li>
+            <li>Зависимости перечисляются в <code>Cargo.toml</code>; <code>rand = "0.10.1"</code> означает совместимые версии от 0.10.1 включительно до 0.11.0 не включительно.</li>
             <li><code>loop</code> повторяет код, <code>break</code> выходит из цикла, <code>continue</code> переходит к следующей итерации; ошибку <code>parse</code> можно обработать через <code>match</code>.</li>
           </ul>
         </div>

@@ -773,7 +773,15 @@ help: consider introducing a named lifetime parameter
 
         <p>У <code>y</code> нет аннотации, потому что его время жизни не связано ни с <code>x</code>, ни с результатом. Главное правило: если функция возвращает ссылку, время жизни результата должно совпадать со временем жизни <strong>хотя бы одного</strong> параметра. Если результат не может быть связан с параметрами, он должен ссылаться на локальное значение — а это висячая ссылка:</p>
 
-        <pre data-lang="rust" data-title="не скомпилируется"><code>fn longest&lt;'a&gt;(x: &amp;str, y: &amp;str) -&gt; &amp;'a str {
+        <pre data-lang="rust" data-title="не скомпилируется"><code>fn main() {
+    let string1 = String::from("abcd");
+    let string2 = "xyz";
+
+    let result = longest(string1.as_str(), string2);
+    println!("The longest string is {result}");
+}
+
+fn longest&lt;'a&gt;(x: &amp;str, y: &amp;str) -&gt; &amp;'a str {
     let result = String::from("really long string");
     result.as_str()
 }</code></pre>
