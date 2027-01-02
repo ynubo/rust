@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 12 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
           <h1>Проект: консольная утилита</h1>
-          <p class="lead">Пора собрать всё выученное в настоящую программу. Мы напишем <strong>minigrep</strong> — собственную версию классической утилиты <code>grep</code> (globally search a regular expression and print): она берёт строку запроса и путь к файлу, читает файл и печатает строки, где запрос встречается. По дороге разберём аргументы командной строки (command line arguments), чтение файлов, аккуратную обработку ошибок (error handling), разработку через тестирование (test-driven development, TDD), переменные окружения (environment variables) и вывод ошибок в стандартный поток ошибок (standard error, stderr).</p>
+          <p class="lead">Создадим <strong>minigrep</strong> по образцу <code>grep</code> (globally search a regular expression and print): утилита принимает запрос и файл, печатает совпадающие строки. Темы: аргументы командной строки (command line arguments), чтение файлов, обработка ошибок (error handling), разработка через тестирование (test-driven development, TDD), переменные окружения (environment variables) и стандартный поток ошибок (standard error, stderr).</p>
           <div class="chapter-meta">
             <span class="chip">📖 58 мин чтения</span>
             <span class="chip">Уровень: новичок</span>
@@ -96,7 +96,7 @@ $ cd minigrep</code></pre>
         <p>Можно было бы взять готовый крейт для разбора аргументов, но мы сделаем всё сами — так лучше поймём, как это работает.</p>
 
         <h3>Чтение аргументов: <code>std::env::args</code></h3>
-        <p>Модуль <code>std::env</code> из стандартной библиотеки умеет работать с окружением процесса. Его функция <code>args()</code> возвращает <strong>итератор</strong> (iterator) аргументов командной строки. Подробно итераторы будут в главе 13; пока достаточно двух фактов: итератор выдаёт значения по одному, а метод <code>collect()</code> собирает их в коллекцию — например, в вектор.</p>
+        <p><code>std::env</code> даёт доступ к окружению процесса. <code>args()</code> возвращает <strong>итератор</strong> (iterator) аргументов. Итератор выдаёт элементы по одному, <code>collect()</code> собирает их в коллекцию, например вектор. Итераторы — глава 13.</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>use std::env;
 
@@ -291,7 +291,7 @@ fn main() {
      Running `target/debug/minigrep`
 Problem parsing arguments: not enough arguments</code></pre>
 
-        <p><code>process::exit(1)</code> немедленно завершает программу и возвращает ОС код 1. Единица — общепринятый признак ошибки: вызывающий скрипт или оболочка по ненулевому коду поймут, что что-то пошло не так. Замыкания подробно разберём в главе 13, а пока запомните шаблон <code>unwrap_or_else(|err| { ... })</code> для «ожидаемой» ошибки, которую нужно обработать по-своему.</p>
+        <p><code>process::exit(1)</code> завершает процесс с кодом 1: ненулевой код сообщает оболочке об ошибке. <code>unwrap_or_else(|err| { ... })</code> позволяет обработать ожидаемую ошибку самостоятельно; замыкания — глава 13.</p>
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Заметка: почему <code>build</code>, а не <code>new</code></p>
@@ -425,7 +425,7 @@ fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
           <li><strong><code>Ok(())</code></strong> — в конце сообщаем об успехе. Запись <code>Ok(())</code> выглядит непривычно, но это идиоматичный способ сказать: «функция отработала ради побочного эффекта, возвращать нечего».</li>
         </ul>
 
-        <p>Чтобы <code>?</code> был допустим, функция обязана возвращать <code>Result</code> (или <code>Option</code>) — отсюда и новая сигнатура <code>run</code>. А раз <code>run</code> теперь возвращает <code>Result</code>, <code>main</code> должен его проверить. Если просто написать <code>run(config);</code>, компилятор выдаст предупреждение <code>unused Result that must be used</code>: результат нельзя молча игнорировать. Правильно обработать его так:</p>
+        <p>Для <code>?</code> функция должна возвращать <code>Result</code> (или <code>Option</code>). Поэтому <code>run</code> теперь возвращает <code>Result</code>, который проверяет <code>main</code>. Необработанный <code>run(config);</code> вызовет предупреждение <code>unused Result that must be used</code>. Обработаем результат:</p>
 
         <pre data-lang="rust" data-title="фрагмент main"><code>if let Err(e) = run(config) {
     println!("Application error: {e}");
@@ -518,7 +518,7 @@ fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
     Ok(())
 }</code></pre>
 
-        <p>Почему здесь <code>if let Err(e) = run(config)</code>, а не <code>unwrap_or_else</code>, как для <code>Config::build</code>? <code>build</code> в случае успеха возвращает нужное нам значение <code>Config</code>, которое хочется «распаковать». А <code>run</code> в случае успеха возвращает <code>()</code> — распаковывать нечего, нас интересует только факт ошибки. Поэтому достаточно проверить вариант <code>Err</code>, напечатать <code>e</code> и выйти с кодом 1.</p>
+        <p><code>if let Err(e) = run(config)</code> вместо <code>unwrap_or_else</code> подходит здесь лучше, чем для <code>Config::build</code>. <code>build</code> возвращает нужный <code>Config</code>; <code>run</code> при успехе возвращает <code>()</code>. Поэтому достаточно обработать <code>Err</code>, вывести <code>e</code> и завершиться с кодом 1.</p>
 
         <h3>Итоговая структура: тонкий <code>main.rs</code> и библиотека <code>lib.rs</code></h3>
         <p>Пакет <code>minigrep</code> может содержать и бинарный, и библиотечный крейт одновременно. Всё, что лежит в <code>src/lib.rs</code>, компилируется как библиотека с именем <code>minigrep</code>; бинарный крейт из <code>src/main.rs</code> может подключать её через <code>use minigrep::...</code>. Перенесём в библиотеку <code>Config</code> с <code>build</code>, функцию <code>run</code> и пока пустую заготовку <code>search</code> (её мы напишем в следующем разделе через TDD).</p>
@@ -877,7 +877,7 @@ impl Config {
     Ok(())
 }</code></pre>
 
-        <p>Обратите внимание: <code>search</code> и <code>search_case_insensitive</code> определены в этом же файле, поэтому импортировать их из <code>minigrep</code> не нужно — они уже в области видимости. Строка <code>use minigrep::{search, search_case_insensitive};</code> понадобилась бы только в другом крейте. <code>main.rs</code> при этом не меняется: он по-прежнему собирает <code>Config</code> и вызывает <code>run</code>.</p>
+        <p><code>search</code> и <code>search_case_insensitive</code> уже находятся в области видимости. Импорт из <code>minigrep</code> — <code>use minigrep::{search, search_case_insensitive};</code> — нужен в другом крейте. <code>main.rs</code> по-прежнему создаёт <code>Config</code> и вызывает <code>run</code>.</p>
 
         <div class="table-wrap">
           <table>
@@ -926,7 +926,7 @@ PS&gt; Remove-Item Env:IGNORE_CASE</code></pre>
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Не меняйте переменные окружения в тестах без нужды</p>
-          <p>Начиная с редакции Rust 2024 функции <code>std::env::set_var</code> и <code>remove_var</code> объявлены <code>unsafe</code> именно из-за гонок между потоками. Если всё же нужно протестировать чтение переменной, выносите проверку в отдельную функцию, принимающую значение параметром, либо запускайте такие тесты последовательно и осторожно. В нашем случае достаточно тестировать <code>search</code> и <code>search_case_insensitive</code>, а ветвление <code>if config.ignore_case</code> проверяется чтением кода и ручным запуском.</p>
+          <p>В Rust 2024 <code>std::env::set_var</code> и <code>remove_var</code> — <code>unsafe</code> из-за межпоточных гонок. Проверку можно вынести в функцию, принимающую значение аргументом, либо осторожно выполнять такие тесты последовательно. Здесь достаточно тестов <code>search</code>, <code>search_case_insensitive</code> и ручной проверки <code>if config.ignore_case</code>.</p>
         </div>
 
         <p>Кстати, многие программы поддерживают и аргумент, и переменную окружения для одной настройки и решают, что имеет приоритет. Попробуйте как упражнение добавить флаг <code>--ignore-case</code> и самостоятельно определить, кто главнее, если флаг и переменная противоречат друг другу.</p>
@@ -1020,7 +1020,7 @@ How dreary to be somebody!</code></pre>
 
         <div class="callout analogy">
           <p class="callout-title"><span class="ico" aria-hidden="true">🧩</span> Аналогия: две трубы</p>
-          <p>Представьте, что программа выводит данные по двум отдельным трубам. В одну (<code>stdout</code>) течёт продукт — строки, найденные в файле; в другую (<code>stderr</code>) — служебные сообщения о поломках. Перенаправление <code>&gt;</code> подсоединяет к файлу только первую трубу, а вторая продолжает литься на экран. Если смешать всё в одной трубе, в файл с результатами попадёт мусор.</p>
+          <p>В <code>stdout</code> идут найденные строки, в <code>stderr</code> — сведения об ошибках. Перенаправление <code>&gt;</code> пишет в файл только stdout, оставляя stderr на экране. Если смешать потоки, ошибки попадут в результаты.</p>
         </div>
 
         <div class="callout note">

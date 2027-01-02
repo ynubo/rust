@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 13 <span class="dot"></span> 3-е издание <span class="dot"></span> ~44 мин</div>
           <h1>Итераторы и замыкания</h1>
-          <p class="lead">Rust многое взял из функциональных языков: функции здесь можно передавать как значения, хранить в переменных и возвращать из других функций. Два главных инструмента такого стиля — <strong>замыкания</strong> (closures), которые умеют захватывать окружение, и <strong>итераторы</strong> (iterators), которые обрабатывают последовательность элементов без ручных индексов. Вместе они делают код короче и выразительнее, а благодаря <strong>нулевой стоимости абстракций</strong> (zero-cost abstractions) не замедляют программу.</p>
+          <p class="lead">Rust позволяет передавать, хранить и возвращать функции как значения. <strong>Замыкания</strong> (closures) захватывают окружение, <strong>итераторы</strong> (iterators) обрабатывают последовательности без ручных индексов. Эти <strong>абстракции нулевой стоимости</strong> (zero-cost abstractions) позволяют писать выразительный код без дополнительных расходов на саму абстракцию.</p>
           <div class="chapter-meta">
             <span class="chip">📖 44 мин чтения</span>
             <span class="chip">Уровень: уверенный новичок</span>
@@ -83,7 +83,7 @@
         <!-- ============================================================ -->
         <h2 id="zamykaniya" data-keywords="замыкания closures closure анонимная функция захват окружения capture environment вывод типов type inference Fn FnMut FnOnce move thread spawn unwrap_or_else sort_by_key ShirtColor Inventory Rectangle expensive_closure E0308 E0507">Замыкания</h2>
 
-        <p><strong>Замыкание</strong> (closure) — это анонимная функция, которую можно записать в переменную и вызвать позже, в другом месте, или передать другой функции как аргумент. Главное отличие от <code>fn</code>: замыкание умеет <strong>захватывать окружение</strong> — значения из области, где оно определено. Благодаря этому один и тот же механизм итератора или сортировки можно «настроить» под конкретную задачу, не создавая отдельной функции.</p>
+        <p><strong>Замыкание</strong> (closure) — анонимная функция, которую можно сохранить, вызвать позже или передать как аргумент. В отличие от <code>fn</code>, замыкание умеет <strong>захватывать окружение</strong>: значения из области определения. Это позволяет настраивать итераторы и сортировку без отдельной функции.</p>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: замыкание (closure)</p>
@@ -472,7 +472,7 @@ Got: 3</code></pre>
     // методы с реализацией по умолчанию опущены
 }</code></pre>
 
-        <p>Здесь появляется <strong>ассоциированный тип</strong> <code>Item</code>: реализуя трейт, вы обязаны указать, какие именно элементы выдаёт итератор. Метод <code>next</code> обязателен и единственный: он возвращает <code>Some(элемент)</code>, пока элементы есть, и <code>None</code>, когда последовательность закончилась. Все остальные десятки методов трейта уже написаны в стандартной библиотеке через <code>next</code>. Ассоциированные типы подробно разбираются в главе 20, а пока достаточно этой идеи.</p>
+        <p><strong>Ассоциированный тип</strong> <code>Item</code> определяет элементы итератора. Обязательный метод <code>next</code> возвращает <code>Some(элемент)</code>, пока есть данные, затем <code>None</code>. Остальные методы реализованы поверх <code>next</code>. Ассоциированные типы — глава 20.</p>
 
         <p>Вызвать <code>next</code> можно и напрямую. Обратите внимание: итератор нужно объявить через <code>mut</code>, потому что каждый вызов «съедает» один элемент и меняет внутреннюю позицию:</p>
 
@@ -512,7 +512,7 @@ mod tests {
         <p><code>into_iter</code> есть у любого типа, реализующего трейт <code>IntoIterator</code>; <code>Vec&lt;T&gt;</code>, массивы, срезы, <code>HashMap</code>, <code>String</code> и многие другие типы его реализуют. Цикл <code>for x in v</code> неявно вызывает <code>into_iter</code>, а <code>for x in &amp;v</code> — <code>iter</code> для <code>&amp;Vec&lt;T&gt;</code>, то есть выдаёт <code>&amp;T</code>. Ключевое различие в примерах ниже: после <code>into_iter</code> вектор <code>shoes</code> больше нельзя использовать, а после <code>iter</code> — можно.</p>
 
         <h3>Адаптеры и потребители</h3>
-        <p>Методы трейта <code>Iterator</code> делятся на две большие группы. <strong>Адаптеры</strong> (iterator adapters) берут итератор и возвращают новый итератор, меняющий поведение: <code>map</code> преобразует элементы, <code>filter</code> отбрасывает ненужные, <code>enumerate</code> добавляет индекс, <code>zip</code> склеивает два итератора в пары, <code>take</code> и <code>skip</code> ограничивают количество, <code>chain</code> соединяет последовательности. <strong>Потребители</strong> (consuming adapters / consumers) вызывают <code>next</code> и возвращают итоговое значение: <code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code> и другие.</p>
+        <p>Методы <code>Iterator</code>: <strong>адаптеры</strong> (iterator adapters) возвращают новые итераторы — <code>map</code> преобразует элементы, <code>filter</code> фильтрует, <code>enumerate</code> добавляет индекс, <code>zip</code> соединяет попарно, <code>take</code>/<code>skip</code> ограничивают, <code>chain</code> объединяет. <strong>Потребители</strong> (consuming adapters / consumers) вызывают <code>next</code> и дают итог: <code>collect</code>, <code>sum</code>, <code>fold</code>, <code>count</code>.</p>
 
         <pre data-lang="rust" data-title="src/main.rs — адаптеры"><code>fn main() {
     let v = vec![10, 20, 30, 40, 50];
@@ -833,7 +833,7 @@ mod tests {
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Почему <code>match</code>, а не <code>unwrap</code>?</p>
-          <p><code>unwrap</code> запаниковал бы при слишком малом числе аргументов с невнятным сообщением. <code>match</code> позволяет вернуть собственный <code>Err("Didn't get a query string")</code>, а <code>unwrap_or_else</code> в <code>main</code> красиво напечатает его в <code>stderr</code> и завершит программу с кодом 1. <code>?</code> напрямую к <code>Option&lt;String&gt;</code> из <code>args.next()</code> не применить: его пришлось бы сначала превратить в <code>Result</code> через <code>ok_or</code>, так что <code>match</code> здесь нагляднее.</p>
+          <p><code>unwrap</code> запаникует при нехватке аргументов. <code>match</code> вернёт <code>Err("Didn't get a query string")</code>; <code>unwrap_or_else</code> в <code>main</code> выведет ошибку в <code>stderr</code> и завершит процесс кодом 1. Для <code>?</code> нужно преобразовать <code>Option&lt;String&gt;</code> от <code>args.next()</code> в <code>Result</code> через <code>ok_or</code>; <code>match</code> нагляднее.</p>
         </div>
 
         <h3>Переписываем <code>search</code> на итераторах</h3>
@@ -984,7 +984,7 @@ test bench_search_iter ... bench:  19,234,900 ns/iter (+/- 657,200)</code></pre>
           <p>«В целом реализации на C++ следуют принципу нулевой стоимости: за то, что вы не используете, вы не платите. И более того: то, что вы используете, вы не могли бы написать от руки лучше».</p>
         </div>
 
-        <p>Как это получается в Rust? Цепочка <code>lines().filter(...).map(...).collect()</code> на этапе компиляции разворачивается в конкретные типы-адаптеры (мономорфизация, о которой мы говорили в главе 10), замыкания встраиваются в место вызова, а затем LLVM оптимизирует получившийся код: убирает границы проверок при доступе к элементам, разворачивает цикл (<em>loop unrolling</em>), выносит инварианты. В результате часто получается тот же ассемблер, который вы написали бы вручную.</p>
+        <p>Цепочка <code>lines().filter(...).map(...).collect()</code> превращается в конкретные типы адаптеров (мономорфизация, глава 10). Компилятор может встроить замыкания, а LLVM — устранить лишние проверки границ, развернуть цикл (<em>loop unrolling</em>) и вынести инварианты. Часто машинный код сравним с ручным циклом.</p>
 
         <div class="callout analogy">
           <p class="callout-title"><span class="ico" aria-hidden="true">🏗️</span> Аналогия: чертёж и дом</p>

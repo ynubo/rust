@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 19 <span class="dot"></span> 3-е издание <span class="dot"></span> ~46 мин</div>
           <h1>Шаблоны и сопоставление с образцом</h1>
-          <p class="lead">Шаблоны (patterns) — это особый синтаксис Rust, который сравнивает значение со «формой» данных: литералом, именем, перечислением, структурой или кортежем. Вы уже пользовались ими в <code>match</code>, <code>if let</code> и даже в обычном <code>let</code>, возможно, не замечая этого. В этой главе мы соберём все места, где шаблоны допустимы, разберёмся, чем опровержимый шаблон отличается от неопровержимого, и пройдёмся по всему синтаксису — от <code>_</code> и <code>..</code> до <code>ref</code>, match guards и <code>@</code>-привязок.</p>
+          <p class="lead">Шаблоны (patterns) сопоставляют значение с литералом, именем, вариантом перечисления, структурой или кортежем. Они используются в <code>match</code>, <code>if let</code> и <code>let</code>. Темы главы: опровержимость, синтаксис <code>_</code>, <code>..</code>, <code>ref</code>, match guards и <code>@</code>-привязки.</p>
           <div class="chapter-meta">
             <span class="chip">📖 46 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
@@ -83,7 +83,7 @@
         <!-- ============================================================ -->
         <h2 id="gde-shablony" data-keywords="где можно использовать шаблоны patterns match arms if let else if let while let for let параметры функций function parameters замыкания closures деструктуризация destructuring E0308 исчерпывающий exhaustive catch-all">Где можно использовать шаблоны</h2>
 
-        <p>Шаблоны встречаются в Rust гораздо чаще, чем кажется. Каждый раз, когда вы пишете <code>let x = 5;</code> или перебираете коллекцию циклом <code>for</code>, вы имеете дело с шаблоном — просто очень простым. Давайте перечислим все места, где шаблон допустим, и посмотрим, что он там делает.</p>
+        <p>Шаблоны используются даже в <code>let x = 5;</code> и цикле <code>for</code>. Рассмотрим допустимые контексты.</p>
 
         <ul>
           <li><strong>Ветки <code>match</code>.</strong> Шаблон стоит слева от <code>=&gt;</code> и решает, выполнится ли ветка.</li>
@@ -304,7 +304,7 @@ Current location: (3, 5)</code></pre>
         <!-- ============================================================ -->
         <h2 id="operezhimye" data-keywords="опровержимые шаблоны refutable неопровержимые irrefutable E0005 let...else let else unreachable else clause irrefutable_let_patterns match exhaustiveness полнота шаблона">Опровержимые и неопровержимые шаблоны</h2>
 
-        <p>Шаблоны делятся на два вида по тому, могут ли они не совпасть. <strong>Неопровержимый</strong> (irrefutable) шаблон совпадает с любым возможным значением своего типа, а <strong>опровержимый</strong> (refutable) — только с некоторыми. Например, <code>x</code> в <code>let x = 5;</code> неопровержим: именованная переменная примет что угодно. А <code>Some(x)</code> в <code>if let Some(x) = a_value</code> опровержим: если в <code>a_value</code> лежит <code>None</code>, совпадения не будет.</p>
+        <p><strong>Неопровержимый</strong> (irrefutable) шаблон совпадает с любым допустимым значением, <strong>опровержимый</strong> (refutable) — с частью значений. <code>x</code> в <code>let x = 5;</code> неопровержим; <code>Some(x)</code> в <code>if let Some(x) = a_value</code> опровержим: <code>a_value</code> может быть <code>None</code>.</p>
 
         <div class="table-wrap">
           <table>
@@ -323,13 +323,13 @@ Current location: (3, 5)</code></pre>
 
         <div class="callout analogy">
           <p class="callout-title"><span class="ico" aria-hidden="true">🪪</span> Аналогия: пропускной пункт</p>
-          <p>Неопровержимый шаблон — как пропуск на входе в здание, который подходит любому посетителю: охранник даже не смотрит на имя. Опровержимый — как приглашение на конкретную вечеринку: гостя с другой фамилией развернут. Там, где после несовпадения нечего делать (<code>let</code>, параметр функции, <code>for</code>), приглашение с проверкой бессмысленно — значение уже пришло, и программа не знает, что с ним делать дальше.</p>
+          <p>Неопровержимый шаблон — пропуск для любого посетителя, опровержимый — приглашение на конкретную вечеринку. В <code>let</code>, параметре функции и <code>for</code> совпадение обязательно: альтернативы при несовпадении нет.</p>
         </div>
 
         <h3>Где какой шаблон обязателен</h3>
         <p>Параметры функций, оператор <code>let</code> и циклы <code>for</code> принимают только неопровержимые шаблоны: если бы шаблон не совпал, программе некуда было бы деваться. А <code>if let</code>, <code>while let</code> и <code>let...else</code> рассчитаны как раз на возможную неудачу и принимают опровержимые шаблоны.</p>
 
-        <p>Любопытно, что <code>if let</code> и <code>let...else</code> не запрещают неопровержимый шаблон, но компилятор предупреждает: ветка <code>else</code> окажется недостижимой, а сама конструкция теряет смысл. Ветки <code>match</code>, наоборот, должны быть опровержимыми — иначе они перехватят всё, и следующие ветки станут недостижимыми. Исключение — последняя ветка, которая как раз должна покрыть остаток неопровержимым шаблоном вроде <code>_</code> или имени переменной.</p>
+        <p><code>if let</code> и <code>let...else</code> допускают неопровержимые шаблоны, но предупреждают о недостижимой ветке <code>else</code>. В <code>match</code> неопровержимая ветка перехватывает все оставшиеся значения; последующие ветки недостижимы. Например, <code>_</code> обычно ставят последней веткой.</p>
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Ошибка E0005: опровержимый шаблон там, где нужен неопровержимый</p>
@@ -432,7 +432,7 @@ warning: `patterns` (bin "patterns") generated 1 warning
         <!-- ============================================================ -->
         <h2 id="sintaksis-shablonov" data-keywords="синтаксис шаблонов pattern syntax литералы литералы литералы named variables затенение shadowing or pattern | диапазоны ..= inclusive range деструктуризация structs enums tuples arrays деструктуризация ссылок _ .. ref ref mut match ergonomics match guards @ bindings">Синтаксис шаблонов</h2>
 
-        <p>Теперь соберём в одном месте весь синтаксис, допустимый в шаблонах, и разберём, зачем каждый элемент нужен. Большая часть примеров — это ветки <code>match</code>, но почти всё то же самое работает в <code>let</code>, <code>if let</code>, <code>while let</code>, <code>for</code> и параметрах функций, если шаблон неопровержим или конструкция допускает опровержимые шаблоны.</p>
+        <p>Примеры синтаксиса ниже используют <code>match</code>, но применимы и в <code>let</code>, <code>if let</code>, <code>while let</code>, <code>for</code> и параметрах функций при соблюдении правил опровержимости.</p>
 
         <h3>Литералы</h3>
         <p>Шаблон может быть конкретным значением: числом, символом, строкой, <code>bool</code>. Ветка сработает, только если значение в точности равно литералу.</p>
@@ -537,7 +537,7 @@ fn main() {
 
         <p>Запись <code>x: a</code> означает «поле <code>x</code> привязать к переменной <code>a</code>», а <code>x</code> в сокращённой форме — то же самое, что <code>x: x</code>. Сокращение особенно удобно, когда полей много.</p>
 
-        <p>Вместо переменной для поля можно указать литерал или диапазон — тогда поле не просто привязывается, а проверяется. Следующий <code>match</code> разделяет точки на лежащие на оси <code>x</code> (<code>y == 0</code>), на оси <code>y</code> (<code>x == 0</code>) и на остальные:</p>
+        <p>Литерал или диапазон вместо имени проверяет поле. <code>match</code> разделяет точки на оси <code>x</code> (<code>y == 0</code>), оси <code>y</code> (<code>x == 0</code>) и остальные:</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>struct Point {
     x: i32,
@@ -800,7 +800,7 @@ error: could not compile `patterns` (bin "patterns") due to 1 previous error</co
 заимствовано: привет
 opt всё ещё наш: Some("привет")</code></pre>
 
-        <p>Обратите внимание: в шаблоне не написано ни <code>&amp;Some(text)</code>, ни <code>Some(ref text)</code>, но <code>text</code> имеет тип <code>&amp;String</code>, а <code>opt</code> остаётся доступной после <code>match</code>. Если сопоставлять с <code>&amp;mut opt</code>, переменная <code>text</code> получит тип <code>&amp;mut String</code>, и через неё можно менять содержимое.</p>
+        <p>Без <code>&amp;Some(text)</code> или <code>Some(ref text)</code> переменная <code>text</code> имеет тип <code>&amp;String</code>; <code>opt</code> остаётся доступной после <code>match</code>. При <code>&amp;mut opt</code> тип <code>text</code> — <code>&amp;mut String</code>, допускающий изменение.</p>
 
         <p>Явные <code>ref</code> и <code>ref mut</code> делают заимствование явным. Они пригодятся, когда значение берётся по владению, но внутрь него нужно только заглянуть или что-то изменить:</p>
 
@@ -822,12 +822,12 @@ Some(6)</code></pre>
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Редакция 2024: <code>ref</code> внутри неявного заимствования запрещён</p>
-          <p>В редакции 2024 компилятор не разрешает явные <code>ref</code> и <code>ref mut</code> там, где шаблон уже неявно заимствует: например, <code>match &amp;opt { Some(ref text) =&gt; ... }</code> даст ошибку с предложением убрать <code>ref</code>. В коде редакций 2021 и раньше такая запись компилировалась, но была избыточной. Там, где заимствование и так явное (<code>match value { Some(ref mut x) =&gt; ... }</code>), <code>ref</code> и <code>ref mut</code> по-прежнему допустимы.</p>
+          <p>В Rust 2024 явные <code>ref</code> и <code>ref mut</code> запрещены при неявном заимствовании: <code>match &amp;opt { Some(ref text) =&gt; ... }</code> требует убрать <code>ref</code>. В редакции 2021 и раньше запись компилировалась. При явном заимствовании (<code>match value { Some(ref mut x) =&gt; ... }</code>) <code>ref</code> и <code>ref mut</code> допустимы.</p>
         </div>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: match ergonomics и режим привязки</p>
-          <p><strong>Match ergonomics</strong> — набор правил, по которым при сопоставлении со ссылкой <code>&amp;T</code> / <code>&amp;mut T</code> шаблон автоматически заимствует поля, а не перемещает их. <strong>Режим привязки</strong> (binding mode) — способ, которым переменная из шаблона получает значение: по владению (<code>move</code>), по неизменяемой ссылке (<code>ref</code>) или по изменяемой (<code>ref mut</code>). В редакции 2024 правила чуть изменились: <code>mut</code> в шаблоне больше не сбрасывает режим заимствования, а явные <code>ref</code> в неявно заимствующих шаблонах запрещены.</p>
+          <p><strong>Match ergonomics</strong> автоматически заимствует поля при сопоставлении со ссылками <code>&amp;T</code> / <code>&amp;mut T</code>. <strong>Режим привязки</strong> (binding mode): владение (<code>move</code>), неизменяемая (<code>ref</code>) или изменяемая ссылка (<code>ref mut</code>). В Rust 2024 <code>mut</code> не сбрасывает режим заимствования, явный <code>ref</code> при неявном заимствовании запрещён.</p>
         </div>
 
         <h3>Условия в ветках: match guards</h3>
@@ -886,7 +886,7 @@ no</code></pre>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Совет: guard не участвует в проверке полноты</p>
-          <p>Компилятор не анализирует условия guard, когда проверяет исчерпываемость <code>match</code>. Даже если вы написали <code>Some(x) if x &gt; 0</code> и думаете, что покрыли все положительные числа, ветка <code>Some(x) if x &lt;= 0</code> или запасная <code>_</code> всё равно понадобится. Guard есть только у <code>match</code> — в <code>if let</code> и <code>while let</code> его нет; там условие добавляют через <code>&amp;&amp;</code> или вложенный <code>if</code>.</p>
+          <p>Guard не учитывается при проверке исчерпываемости <code>match</code>. Для <code>Some(x) if x &gt; 0</code> и <code>Some(x) if x &lt;= 0</code> всё равно требуется запасная ветка <code>_</code>. Guard есть только у <code>match</code>; в <code>if let</code> и <code>while let</code> используйте <code>&amp;&amp;</code> или вложенный <code>if</code>.</p>
         </div>
 
         <h3><code>@</code>-привязки</h3>
@@ -913,7 +913,7 @@ fn main() {
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 Found an id in range: 5</code></pre>
 
-        <p>Запись <code>id @ 3..=7</code> означает: «проверь, что значение лежит в диапазоне от 3 до 7, и если да, привяжи его к переменной <code>id</code>». Вторая ветка с <code>10..=12</code> значение не сохраняет — в её теле неизвестно, было там 10, 11 или 12. Третья ветка привязывает <code>id</code> без проверки, потому что это обычная сокращённая запись поля.</p>
+        <p><code>id @ 3..=7</code> проверяет диапазон и сохраняет совпадение в <code>id</code>. У <code>10..=12</code> значение не привязано: конкретное число неизвестно. Третья ветка привязывает <code>id</code> без проверки (сокращённая запись поля).</p>
 
         <p>С <code>@</code> можно комбинировать не только диапазоны, но и любые шаблоны: <code>whole @ Some(1..=5)</code> сохранит всё значение <code>Option</code>, а <code>Some(n @ 1..=5)</code> — число внутри. Главное, чтобы привязка имела смысл: имя слева от <code>@</code> получает то же значение, на которое накладывается шаблон справа.</p>
 
@@ -994,7 +994,7 @@ Found an id in range: 5</code></pre>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
-          <p>Вы разобрались, где живут шаблоны, чем опровержимый шаблон отличается от неопровержимого и как читать любой шаблонный синтаксис — от <code>|</code> и <code>..=</code> до <code>@</code> и match guards. Следующая, двадцатая глава — <strong>«Продвинутые возможности»</strong>: небезопасный Rust (unsafe), небезопасные функции и трейты, сырые указатели, продвинутые трейты и типы, функции и замыкания, а также макросы — декларативные и процедурные. Шаблоны там тоже пригодятся — например, при разборе аргументов в макросах.</p>
+          <p>Далее — <strong>«Продвинутые возможности»</strong>: unsafe Rust, указатели, функции и трейты, продвинутые типы, замыкания и макросы. Вы изучили шаблоны <code>|</code>, <code>..=</code>, <code>@</code> и match guards.</p>
         </div>
       </article>
 

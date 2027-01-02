@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 20 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
           <h1>Продвинутые возможности</h1>
-          <p class="lead">Эта глава — про инструменты, которые обычно лежат в дальнем ящике: <strong>unsafe Rust</strong> с сырыми указателями и FFI, <strong>продвинутые трейты</strong> с ассоциированными типами и супертрейтами, <strong>продвинутые типы</strong> вроде newtype, <code>!</code> и <code>?Sized</code>, <strong>указатели на функции</strong> и возврат замыканий, а также <strong>макросы</strong> — декларативные и процедурные. Каждый из них нужен в своей узкой ситуации, но узнавать их стоит: они встречаются в чужом коде, в сообщениях компилятора и в стандартной библиотеке.</p>
+          <p class="lead"><strong>unsafe Rust</strong> и FFI, <strong>продвинутые трейты</strong> и ассоциированные типы, <strong>продвинутые типы</strong> (newtype, <code>!</code>, <code>?Sized</code>), <strong>указатели на функции</strong>, возврат замыканий и <strong>макросы</strong> — декларативные и процедурные.</p>
           <div class="chapter-meta">
             <span class="chip">📖 58 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
@@ -360,7 +360,7 @@ unsafe impl Foo for i32 {
 
 fn main() {}</code></pre>
 
-        <p>Словом <code>unsafe impl</code> программист обещает, что инварианты трейта выполнены. Самый известный пример — маркерные трейты <code>Send</code> и <code>Sync</code> из главы 16: компилятор реализует их автоматически, если тип целиком состоит из типов, которые тоже <code>Send</code> и <code>Sync</code>. Если же в типе есть сырой указатель, автоматической реализации не будет, и чтобы пометить такой тип как потокобезопасный, нужно написать <code>unsafe impl Send for MyType</code> — взяв проверку на себя.</p>
+        <p><code>unsafe impl</code> гарантирует инварианты трейта вручную. <code>Send</code> и <code>Sync</code> (глава 16) выводятся автоматически из <code>Send</code>- и <code>Sync</code>-компонентов. При сыром указателе автоматической реализации нет: <code>unsafe impl Send for MyType</code> требует собственной проверки безопасности.</p>
 
         <h3>Объединения (union)</h3>
         <p>Пятая суперсила — доступ к полям <strong>объединения</strong> (union). Объединение похоже на структуру, но в каждый момент времени в нём активно только одно поле; все поля разделяют одну и ту же память. Основное применение — взаимодействие с C-шными <code>union</code>.</p>
@@ -601,7 +601,7 @@ This is your captain speaking.
 Up!
 *waving arms furiously*</code></pre>
 
-        <p>Так работает, потому что <code>fly</code> — метод с параметром <code>self</code>: по типу получателя компилятор понимает, чью реализацию трейта использовать. С ассоциированными функциями без <code>self</code> всё сложнее — там тип получателя неизвестен. Пусть есть трейт <code>Animal</code> с функцией <code>baby_name</code> и тип <code>Dog</code>, у которого есть собственная функция с тем же именем, и при этом <code>Dog</code> реализует <code>Animal</code>. Вызов <code>Dog::baby_name()</code> вернёт «Spot» — сработает собственная функция. Вызов <code>Animal::baby_name()</code> не скомпилируется.</p>
+        <p>У <code>fly</code> есть получатель <code>self</code>, по которому выбирается реализация; у ассоциированной функции нет <code>self</code>. Трейт <code>Animal</code> объявляет <code>baby_name</code>, тип <code>Dog</code> реализует <code>Animal</code> и имеет одноимённую собственную функцию. <code>Dog::baby_name()</code> вызывает собственную («Spot»), <code>Animal::baby_name()</code> не компилируется.</p>
 
         <pre data-lang="console" data-title="терминал — попытка вызвать функцию трейта без типа"><code>error[E0790]: cannot call associated function on trait without specifying the corresponding `impl` type
   --&gt; src/main.rs:20:43
@@ -674,7 +674,7 @@ fn main() {
 *        *
 **********</code></pre>
 
-        <p>Благодаря требованию <code>Display</code> в теле <code>outline_print</code> доступен <code>to_string</code>, который стандартная библиотека даёт всем типам с <code>Display</code>. Если убрать реализацию <code>Display</code> для <code>Point</code>, компилятор выдаст <code>E0277: `Point` doesn't implement `std::fmt::Display`</code> и укажет, что это требование супертрейта. Супертрейт — это по сути ограничение на реализацию трейта: «реализуешь меня — реализуй и его».</p>
+        <p>Требование <code>Display</code> позволяет в <code>outline_print</code> вызвать <code>to_string</code> (реализован для типов с <code>Display</code>). Без <code>Display</code> для <code>Point</code> получаем <code>E0277: `Point` doesn't implement `std::fmt::Display`</code>: супертрейт — обязательное ограничение на реализацию.</p>
 
         <h3>Newtype и внешние трейты</h3>
         <p>В главе 10 упоминалось <strong>правило сироты</strong> (orphan rule): реализовать трейт для типа можно, только если трейт или тип (или оба) локальны для вашего крейта. Обойти правило позволяет <strong>newtype</strong> — кортежная структура с одним полем, обёртка над нужным типом. Обёртка локальна, значит, для неё можно реализовать внешний трейт.</p>
@@ -699,7 +699,7 @@ fn main() {
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 w = [hello, world]</code></pre>
 
-        <p>Newtype не создаёт накладных расходов: обёртка исчезает на этапе компиляции. Минус в том, что <code>Wrapper</code> не наследует методы <code>Vec&lt;T&gt;</code>: чтобы обращаться с ним как с вектором, придётся либо написать делегирующие методы, либо реализовать <code>Deref</code> до внутреннего типа. Если же нужно наоборот ограничить поведение, оставляют только нужные методы. Newtype пригодится и за пределами трейтов — о нём ещё пойдёт речь в разделе о типах.</p>
+        <p>Newtype-обёртка не добавляет отдельной аллокации. <code>Wrapper</code> не наследует методы <code>Vec&lt;T&gt;</code>: делегируйте их вручную или реализуйте <code>Deref</code> ко внутреннему типу. Чтобы ограничить поведение, предоставляйте только нужные методы. Другие применения newtype — в разделе о типах.</p>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: newtype</p>
@@ -755,7 +755,7 @@ fn main() {
     // distance_in_meters(d); // ошибка: ожидается Meters, найдено Millimeters
 }</code></pre>
 
-        <p>Если бы обе величины были просто <code>u32</code>, передать миллиметры туда, где ждут метры, было бы так же легко, как и перепутать аргументы. Newtype делает <code>Millimeters</code> и <code>Meters</code> разными типами, и компилятор ловит такую ошибку ещё до запуска программы. Это и есть <strong>типобезопасность</strong> (type safety) на уровне абстракции.</p>
+        <p>Если метры и миллиметры имеют тип <code>u32</code>, единицы легко перепутать. Newtype разделяет <code>Millimeters</code> и <code>Meters</code>: компилятор не примет несовместимый тип. Это <strong>типобезопасность</strong> (type safety).</p>
 
         <p>Второе применение — инкапсуляция. Newtype может предоставлять наружу собственный API, не раскрывая внутренний тип:</p>
 
@@ -935,7 +935,7 @@ impl&lt;T&gt; Option&lt;T&gt; {
   = help: the trait `Sized` is not implemented for `str`
   = note: all local variables must have a statically known size</code></pre>
 
-        <p>Причина в том, что все значения одного типа должны занимать одинаковый объём памяти, а строки разной длины — 12 и 15 байт — в один размер не помещаются. Поэтому <code>str</code> нельзя положить в переменную или принять по значению. Зато можно взять <code>&amp;str</code>: это <strong>толстый указатель</strong> (fat pointer) из двух слов — адреса данных и длины. Его размер известен и равен двум <code>usize</code>, какова бы ни была длина строки.</p>
+        <p>Значения типа должны иметь известный размер для хранения по значению, а длины строк различаются (12 и 15 байт). <code>str</code> нельзя хранить или принимать по значению. <code>&amp;str</code> — <strong>толстый указатель</strong> (fat pointer): адрес и длина, два <code>usize</code> независимо от длины строки.</p>
 
         <p>Общее правило: значение DST всегда должно находиться за каким-нибудь указателем — <code>&amp;str</code>, <code>Box&lt;str&gt;</code>, <code>Rc&lt;str&gt;</code>. То же верно для трейтов: <code>dyn Trait</code> — динамически sized тип, поэтому трейт-объекты записывают как <code>&amp;dyn Trait</code> или <code>Box&lt;dyn Trait&gt;</code>. Указатель хранит и адрес, и таблицу методов (vtable), по которой выбирается реализация.</p>
 
@@ -1156,7 +1156,7 @@ fn returns_initialized_closure(init: i32) -&gt; Box&lt;dyn Fn(i32) -&gt; i32&gt;
 6
 128</code></pre>
 
-        <p>Теперь обе функции возвращают один и тот же тип <code>Box&lt;dyn Fn(i32) -&gt; i32&gt;</code> — владеемый указатель на трейт-объект. Первое замыкание прибавляет 1, второе захватывает <code>init = 123</code> через <code>move</code> и прибавляет его: <code>5 + 1 = 6</code> и <code>5 + 123 = 128</code>. За выбор между <code>impl Fn</code> и <code>Box&lt;dyn Fn&gt;</code> отвечает простое правило: одно замыкание — <code>impl Fn</code>, несколько разных в одной коллекции — <code>Box&lt;dyn Fn&gt;</code>.</p>
+        <p>Обе функции возвращают <code>Box&lt;dyn Fn(i32) -&gt; i32&gt;</code>. Первая прибавляет 1, вторая захватывает <code>init = 123</code> через <code>move</code>: <code>5 + 1 = 6</code>, <code>5 + 123 = 128</code>. Для одного конкретного типа замыкания подходит <code>impl Fn</code>, для разных типов в одной коллекции — <code>Box&lt;dyn Fn&gt;</code>.</p>
 
         <div class="table-wrap">
           <table>
@@ -1202,10 +1202,10 @@ fn returns_initialized_closure(init: i32) -&gt; Box&lt;dyn Fn(i32) -&gt; i32&gt;
         <!-- ============================================================ -->
         <h2 id="makrosy" data-keywords="макросы macros метапрограммирование metaprogramming macro_rules! декларативные макросы declarative macros vec! macro_export фрагменты fragment specifiers expr ident ty pat stmt block item path literal tt vis lifetime повторения repetition гигиена hygiene процедурные макросы procedural macros proc-macro derive attribute function-like TokenStream syn quote hello_macro HelloMacro stringify! no_mangle sql! route">Макросы</h2>
 
-        <p>Макросами вроде <code>println!</code> и <code>vec!</code> мы пользуемся с первых глав, но до сих пор воспринимали их как магию. Пора разобраться: <strong>макрос</strong> (macro) — это способ писать код, который порождает другой код, то есть <strong>метапрограммирование</strong> (metaprogramming). В Rust есть декларативные макросы <code>macro_rules!</code> и три вида процедурных макросов.</p>
+        <p><code>println!</code> и <code>vec!</code> — <strong>макросы</strong> (macro), порождающие код из кода: <strong>метапрограммирование</strong> (metaprogramming). Rust поддерживает декларативные <code>macro_rules!</code> и три типа процедурных макросов.</p>
 
         <h3>Чем макросы отличаются от функций</h3>
-        <p>Функция должна объявить число и типы параметров, а макрос может принимать переменное число аргументов: <code>println!("hello")</code> и <code>println!("hello {}", name)</code> работают с разным количеством аргументов. Кроме того, макросы раскрываются до того, как компилятор начинает разбирать смысл кода, поэтому макрос может реализовать трейт для типа или сгенерировать целое определение структуры. Функция так не может: она вызывается во время выполнения, а трейты реализуются на этапе компиляции.</p>
+        <p>У функции фиксированы число и типы параметров, у макроса число аргументов может меняться: <code>println!("hello")</code>, <code>println!("hello {}", name)</code>. Макросы раскрываются до семантического анализа и могут генерировать реализации трейтов и структуры. Функции выполняются в рантайме.</p>
 
         <div class="table-wrap">
           <table>
@@ -1310,10 +1310,10 @@ fn main() {
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 x = 10</code></pre>
 
-        <p>Макрос объявляет <code>let x = 1;</code>, но это не та <code>x</code>, что в <code>main</code>: после раскрытия <code>println!</code> печатает <code>10</code>. Если бы макросы не были гигиеничными, любой <code>vec!</code> или <code>println!</code> мог бы случайно перезаписать переменную вызывающего кода. На практике макросы всё же не панацея: гигиена <code>macro_rules!</code> не абсолютна для имён элементов (функций, типов, модулей), поэтому такие имена лучше передавать параметрами или использовать полные пути. А процедурные макросы, работающие с токенами, требуют от автора дополнительной аккуратности.</p>
+        <p><code>let x = 1;</code> внутри макроса не затрагивает <code>x</code> в <code>main</code>: <code>println!</code> выводит <code>10</code>. Без гигиены <code>vec!</code> или <code>println!</code> могли бы конфликтовать с переменными вызывающего. Гигиена <code>macro_rules!</code> не абсолютна для имён элементов: передавайте их или используйте полные пути; процедурные макросы требуют особой аккуратности.</p>
 
         <h3>Процедурные макросы</h3>
-        <p><strong>Процедурные макросы</strong> (procedural macros) устроены иначе: они принимают некоторый код как вход, обрабатывают его как данные и возвращают новый код. По сути это функции, которые компилируют код во время компиляции. Их определения обязаны жить в отдельном крейте специального типа — с <code>proc-macro = true</code> в <code>Cargo.toml</code>:</p>
+        <p><strong>Процедурные макросы</strong> (procedural macros) принимают код как данные и генерируют новый код при компиляции. Определяются в отдельном крейте с <code>proc-macro = true</code> в <code>Cargo.toml</code>:</p>
 
         <pre data-lang="text" data-title="Cargo.toml крейта процедурного макроса (пример)"><code>[lib]
 proc-macro = true

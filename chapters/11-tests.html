@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 11 <span class="dot"></span> 3-е издание <span class="dot"></span> ~32 мин</div>
           <h1>Автоматические тесты</h1>
-          <p class="lead">Компилятор Rust ловит несовпадение типов, неверные заимствования и множество других ошибок ещё до запуска программы. Но он не знает, что ваша функция <code>add_two</code> действительно прибавляет 2, а не 10. Для этого нужны <strong>автоматические тесты</strong> (automated tests): функции, которые проверяют, что код ведёт себя так, как задумано. В этой главе — как писать тесты с <code>#[test]</code> и макросами <code>assert!</code>, как запускать их через <code>cargo test</code>, фильтровать и игнорировать, а также как правильно раскладывать тесты по проекту.</p>
+          <p class="lead">Компилятор проверяет типы и заимствования, но не знает, действительно ли <code>add_two</code> прибавляет 2. <strong>Автоматические тесты</strong> (automated tests) проверяют ожидаемое поведение: <code>#[test]</code>, <code>assert!</code>, <code>cargo test</code>, фильтрация, игнорирование и организация тестов.</p>
           <div class="chapter-meta">
             <span class="chip">📖 32 мин чтения</span>
             <span class="chip">Уровень: новичок</span>
@@ -109,7 +109,7 @@ mod tests {
     }
 }</code></pre>
 
-        <p>Разберём шаблон по частям. <code>#[test]</code> помечает функцию <code>it_works</code> как тест. <code>#[cfg(test)]</code> у модуля <code>tests</code> говорит компилятору включать этот код только при запуске тестов — подробнее в разделе об организации. <code>use super::*;</code> втягивает в область видимости тестов всё из родительского модуля, включая функцию <code>add</code>. Наконец, <code>assert_eq!(result, 4)</code> проверяет, что результат сложения равен 4.</p>
+        <p><code>#[test]</code> помечает <code>it_works</code> как тест. <code>#[cfg(test)]</code> включает модуль <code>tests</code> только при тестировании. <code>use super::*;</code> импортирует содержимое родительского модуля, включая <code>add</code>. <code>assert_eq!(result, 4)</code> проверяет результат.</p>
 
         <p>Запускаем <code>cargo test</code>:</p>
 
@@ -168,7 +168,7 @@ test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; 
 
 error: test failed, to rerun pass `--lib`</code></pre>
 
-        <p>Вместо <code>ok</code> у теста появилось <code>FAILED</code>, а между списком тестов и сводкой — две новые секции. Первая, <code>failures</code>, подробно объясняет причину падения каждого упавшего теста: здесь видно, что <code>tests::another</code> упал на строке 17 файла <code>src/lib.rs</code> с сообщением <code>Make this test fail</code>. Вторая секция просто перечисляет имена упавших тестов — удобно, когда тестов много и подробный вывод занимает несколько экранов. Итоговая строка тоже меняется на <code>test result: FAILED</code>.</p>
+        <p>Вместо <code>ok</code> появляется <code>FAILED</code>. Секция <code>failures</code> описывает причину: <code>tests::another</code> упал на строке 17 в <code>src/lib.rs</code> с сообщением <code>Make this test fail</code>. Затем перечислены имена упавших тестов. Сводка — <code>test result: FAILED</code>.</p>
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Как тест считается упавшим</p>
@@ -270,7 +270,7 @@ error: test failed, to rerun pass `--lib`</code></pre>
         <p>Тесты поймали ошибку: ширина 8 не меньше ширины 5, поэтому <code>can_hold</code> вернул <code>false</code>. Однако сообщение <code>assertion failed: larger.can_hold(&amp;smaller)</code> показывает лишь само выражение — чему равны значения внутри, не видно. Для сравнения двух значений есть макросы получше.</p>
 
         <h3>Сравнение значений: assert_eq! и assert_ne!</h3>
-        <p>Очень часто нужно проверить, что результат функции равен ожидаемому значению (или, наоборот, не равен). Для этого стандартная библиотека даёт пару макросов: <code>assert_eq!</code> проверяет равенство (<code>==</code>), а <code>assert_ne!</code> — неравенство (<code>!=</code>). Их главное преимущество: при ошибке они печатают <strong>оба</strong> значения, поэтому сразу видно, что пошло не так.</p>
+        <p><code>assert_eq!</code> проверяет равенство (<code>==</code>), <code>assert_ne!</code> — неравенство (<code>!=</code>). При ошибке эти макросы выводят <strong>оба</strong> значения.</p>
 
         <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn add_two(a: u64) -&gt; u64 {
     a + 2
@@ -334,7 +334,7 @@ error: test failed, to rerun pass `--lib`</code></pre>
 
         <div class="callout pitfall">
           <p class="callout-title"><span class="ico" aria-hidden="true">🪤</span> Для сравнения нужны PartialEq и Debug</p>
-          <p><code>assert_eq!</code> и <code>assert_ne!</code> используют операторы <code>==</code> и <code>!=</code>, а при падении печатают значения через отладочное форматирование (<code>{:?}</code>). Поэтому сравниваемые типы должны реализовывать трейты <code>PartialEq</code> и <code>Debug</code>. У примитивов и большинства типов стандартной библиотеки они уже есть, а для своих структур и перечислений обычно достаточно написать <code>#[derive(PartialEq, Debug)]</code>.</p>
+          <p><code>assert_eq!</code> и <code>assert_ne!</code> используют <code>==</code> и <code>!=</code>, при ошибке — формат <code>{:?}</code>. Поэтому типы реализуют <code>PartialEq</code> и <code>Debug</code>. У примитивов и большинства стандартных типов они есть; для своих структур и перечислений часто достаточно <code>#[derive(PartialEq, Debug)]</code>.</p>
         </div>
 
         <p>На всякий случай вспомним: без <code>PartialEq</code> не скомпилируется само сравнение <code>==</code>, а без <code>Debug</code> — печать значений при ошибке. Оба трейта выводятся автоматически, так что для собственных типов это почти всегда одна строка <code>#[derive(PartialEq, Debug)]</code> над определением.</p>
@@ -370,7 +370,7 @@ mod tests {
     }
 }</code></pre>
 
-        <p>Если сломать <code>greeting</code> так, чтобы она возвращала просто <code>String::from("Hello!")</code>, тест упадёт. Без своего сообщения вывод сказал бы только <code>assertion failed: result.contains("Carol")</code>, а с ним мы увидим реальное значение:</p>
+        <p>Если <code>greeting</code> вернёт <code>String::from("Hello!")</code>, тест упадёт. Вместо одного <code>assertion failed: result.contains("Carol")</code> сообщение покажет фактическое значение:</p>
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo test
    Compiling greeter v0.1.0 (file:///projects/greeter)
@@ -464,7 +464,7 @@ mod tests {
     }
 }</code></pre>
 
-        <p>Тест пройдёт, потому что паника при <code>value &gt; 100</code> содержит подстроку <code>less than or equal to 100</code>. Можно было указать и всё сообщение целиком, включая <code>got 200</code>, но если часть текста меняется от запуска к запуску, достаточно уникального куска. Если же перепутать ветки и при <code>200</code> взять сообщение про «greater than or equal to 1», тест упадёт и покажет, что именно не совпало:</p>
+        <p>Паника при <code>value &gt; 100</code> содержит <code>less than or equal to 100</code>, поэтому тест проходит. Полное сообщение с <code>got 200</code> не нужно, если часть меняется: достаточно уникальной подстроки. Сообщение про «greater than or equal to 1» при <code>200</code> не совпадёт, и тест упадёт:</p>
 
         <pre data-lang="console" data-title="терминал"><code>thread 'tests::greater_than_100' (6021675) panicked at src/lib.rs:12:13:
 Guess value must be greater than or equal to 1, got 200.
@@ -508,7 +508,7 @@ mod tests {
     }
 }</code></pre>
 
-        <p>Зачем это нужно? В тесте, возвращающем <code>Result</code>, можно использовать оператор <code>?</code>: если любая операция внутри вернёт <code>Err</code>, тест сразу завершится с этим значением и будет считаться упавшим. Это удобно, когда проверяемый код сам возвращает <code>Result</code> и хочется писать тесты в том же стиле.</p>
+        <p>Тест с типом возврата <code>Result</code> поддерживает <code>?</code>: любой <code>Err</code> немедленно завершает тест и означает провал. Это удобно для кода, возвращающего <code>Result</code>.</p>
 
         <p>Если же нужно просто убедиться, что операция вернула <code>Ok</code> или <code>Err</code>, подойдут методы <code>is_ok()</code> и <code>is_err()</code> вместе с <code>assert!</code>:</p>
 
@@ -555,7 +555,7 @@ cargo test -- --help     # опции тестового бинарника</cod
         <h3>Параллельный запуск и --test-threads</h3>
         <p>По умолчанию тесты выполняются одновременно в нескольких потоках. Это быстрее: результаты появляются раньше. Но у параллельности есть цена — тесты не должны зависеть друг от друга и от общего изменяемого состояния: файлов на диске, переменных окружения, текущего каталога.</p>
 
-        <p>Представьте, что каждый тест создаёт файл <code>test-output.txt</code>, пишет туда данные и читает их обратно, ожидая своё значение. При параллельном запуске один тест может перезаписать файл между записью и чтением другого — и второй тест упадёт, хотя код исправен. Это классическая гонка между тестами, а не ошибка в программе.</p>
+        <p>Если параллельные тесты пишут в один файл <code>test-output.txt</code>, один может перезаписать данные между записью и чтением другого. Исправный код не гарантирует прохождение таких тестов: это гонка между тестами.</p>
 
         <p>Решение либо сделать так, чтобы каждый тест работал со своим файлом, либо запускать тесты последовательно. Второй вариант — флаг <code>--test-threads</code> с числом потоков, переданный тестовому бинарнику:</p>
 
@@ -871,7 +871,7 @@ fn it_adds_two() {
     assert_eq!(result, 4);
 }</code></pre>
 
-        <p>Обратите внимание на две вещи. Во-первых, в начале стоит <code>use adder::add_two;</code>: каждый файл в <code>tests</code> — отдельный крейт, поэтому библиотеку нужно подключить явно. В модульных тестах этого не требовалось, потому что они жили внутри того же крейта. Во-вторых, здесь нет <code>#[cfg(test)]</code>: Cargo и так компилирует папку <code>tests</code> только при запуске <code>cargo test</code>.</p>
+        <p><code>use adder::add_two;</code> нужен, потому что каждый файл в <code>tests</code> — отдельный крейт. Модульные тесты находятся внутри исходного крейта. <code>#[cfg(test)]</code> не требуется: Cargo компилирует <code>tests</code> только при <code>cargo test</code>.</p>
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo test
    Compiling adder v0.1.0 (file:///projects/adder)
@@ -913,7 +913,7 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
         </details>
 
         <h3>Общий код для интеграционных тестов: tests/common/mod.rs</h3>
-        <p>Когда интеграционных файлов становится несколько, в них появляется повторяющийся код настройки: создание тестовых данных, подключение к временной базе и т. п. Хочется вынести его в общий модуль. Но если просто создать <code>tests/common.rs</code> с функцией <code>setup</code>, Cargo решит, что это ещё один интеграционный тест, и скомпилирует его как отдельный крейт:</p>
+        <p>Общий код подготовки интеграционных тестов — данные, временная база и т. п. — удобно вынести в модуль. Но <code>tests/common.rs</code> с <code>setup</code> Cargo воспримет как отдельный интеграционный тест:</p>
 
         <pre data-lang="rust" data-title="tests/common.rs — так делать не стоит"><code>pub fn setup() {
     // общая настройка для тестов библиотеки
@@ -1009,7 +1009,7 @@ fn it_adds_two() {
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
-          <p>Теперь вы умеете проверять, что код делает то, что нужно. В следующей главе — <strong>«Проект: консольная утилита»</strong>: соберём мини-grep, который ищет строку в файлах. Разберём аргументы командной строки, чтение файлов, обработку ошибок, переменные окружения и напишем тесты для библиотечной части утилиты.</p>
+          <p>В следующей главе — <strong>«Проект: консольная утилита»</strong>: мини-grep с аргументами, чтением файлов, обработкой ошибок, переменными окружения и тестами библиотеки.</p>
         </div>
       </article>
 

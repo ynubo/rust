@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 14 <span class="dot"></span> 3-е издание <span class="dot"></span> ~34 мин</div>
           <h1>Cargo и crates.io</h1>
-          <p class="lead">До сих пор мы использовали Cargo только для сборки, запуска и тестов. Но он умеет гораздо больше: настраивать <strong>профили сборки</strong> (release profiles), публиковать <strong>крейты</strong> на crates.io вместе с документацией и примерами, собирать большие проекты в <strong>рабочие пространства</strong> (workspaces), устанавливать готовые программы и даже расширяться собственными командами. В этой главе — всё, что превращает «знание Cargo по верхам» в уверенную работу с экосистемой Rust.</p>
+          <p class="lead">Cargo не только собирает и тестирует код: <strong>профили сборки</strong> (release profiles), публикация <strong>крейтов</strong> на crates.io, <strong>рабочие пространства</strong> (workspaces), установка программ и расширение командами.</p>
           <div class="chapter-meta">
             <span class="chip">📖 34 мин чтения</span>
             <span class="chip">Уровень: уверенный новичок</span>
@@ -98,7 +98,7 @@
 $ cargo build --release
     Finished `release` profile [optimized] target(s) in 0.32s</code></pre>
 
-        <p>Обратите внимание на подписи в квадратных скобках: <code>[unoptimized + debuginfo]</code> для <code>dev</code> и <code>[optimized]</code> для <code>release</code>. Это и есть краткое описание настроек каждого профиля.</p>
+        <p><code>[unoptimized + debuginfo]</code> у <code>dev</code> и <code>[optimized]</code> у <code>release</code> кратко описывают профили сборки.</p>
 
         <h3>opt-level: скорость сборки против скорости кода</h3>
         <p>Параметр <code>opt-level</code> управляет тем, сколько оптимизаций применит компилятор. Значения — от <code>0</code> до <code>3</code> (плюс <code>"s"</code> и <code>"z"</code> для экономии размера). Чем больше оптимизаций, тем дольше идёт компиляция и тем быстрее получается код.</p>
@@ -109,7 +109,7 @@ opt-level = 0
 [profile.release]
 opt-level = 3</code></pre>
 
-        <p>Логика простая. Пока вы пишете код, сборка запускается десятки раз в день: важно скомпилироваться быстро, даже если программа будет работать чуть медленнее. Поэтому у <code>dev</code> уровень <code>0</code>. Релизную версию вы собираете один раз, а запускаете много раз — значит, можно потратить лишние секунды на компиляцию и получить быстрый код. Поэтому у <code>release</code> уровень <code>3</code>.</p>
+        <p>Частым сборкам при разработке важна скорость компиляции: <code>dev</code> использует уровень <code>0</code>. Релиз собирают реже, но запускают многократно, поэтому <code>release</code> использует уровень <code>3</code>.</p>
 
         <h3>debug: отладочная информация</h3>
         <p>Параметр <code>debug</code> отвечает за отладочную информацию в бинарнике: имена переменных, номера строк, привязку машинного кода к исходникам. Она нужна отладчику и помогает читать backtrace, но увеличивает размер файлов. Значение задают как <code>true</code>/<code>false</code> (или числом от 0 до 2 и строковыми уровнями вроде <code>"line-tables-only"</code>).</p>
@@ -160,7 +160,7 @@ opt-level = 1</code></pre>
         <!-- ============================================================ -->
         <h2 id="publikaciya" data-keywords="публикация крейта publishing crates.io документация documentation comments doc comments inner doc comments /// //! cargo doc cargo doc --open doctests cargo test реэкспорт re-exporting pub use cargo publish cargo login cargo package Cargo.toml metadata метаданные name version authors description license homepage repository keywords categories semver cargo publish --dry-run cargo yank отзыв версии лицензия SPDX">Публикация крейта</h2>
 
-        <p>Crates.io — это реестр крейтов, откуда Cargo скачивает зависимости. Но им можно пользоваться и в обратную сторону: опубликовать свой крейт, чтобы другие добавляли его в <code>Cargo.toml</code>. Реестр распространяет исходный код, поэтому в основном там живут открытые проекты. Перед публикацией стоит позаботиться о двух вещах: документации и удобном публичном API.</p>
+        <p>Crates.io — реестр зависимостей Cargo и ваших опубликованных крейтов. Другие разработчики добавляют их в <code>Cargo.toml</code>. Реестр распространяет исходники; перед публикацией подготовьте документацию и публичный API.</p>
 
         <h3>Документация: комментарии <code>///</code></h3>
         <p>Обычные комментарии <code>//</code> компилятор игнорирует, а <strong>комментарии документации</strong> (documentation comments) из них превращают HTML-документацию. Пишутся они с тремя слешами <code>///</code> и поддерживают разметку Markdown. Ставят их прямо перед элементом, который описывают:</p>
@@ -222,7 +222,7 @@ pub fn add_one(x: i32) -&gt; i32 {
         </div>
 
         <h3>Примеры из документации как тесты</h3>
-        <p>Блоки кода в док-комментариях не просто показываются в документации — <code>cargo test</code> выполняет их! Это отличная защита от ситуации, когда пример «работал, а потом код изменился, и пример устарел». Запустим тесты для крейта с <code>add_one</code>:</p>
+        <p><code>cargo test</code> выполняет примеры из док-комментариев и обнаруживает устаревшие примеры. Проверим крейт с <code>add_one</code>:</p>
 
         <pre data-lang="console" data-title="терминал"><code>$ cargo test
    Doc-tests my_crate
@@ -235,7 +235,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
         <p>Если изменить функцию или пример так, что <code>assert_eq!</code> начнёт паниковать, <code>cargo test</code> сразу это заметит. Документация с примерами — вещь, но только если примеры действительно работают.</p>
 
         <h3>Реэкспорт и <code>pub use</code></h3>
-        <p>Структура модулей, удобная разработчику, часто неудобна пользователю. Представьте крейт <code>art</code> для работы с цветом: перечисления лежат в модуле <code>kinds</code>, а функция смешивания — в <code>utils</code>:</p>
+        <p>Структура внутренних модулей не всегда удобна пользователю. В крейте <code>art</code> перечисления находятся в <code>kinds</code>, смешивание цвета — в <code>utils</code>:</p>
 
         <pre data-lang="rust" data-title="src/lib.rs"><code>//! # Art
 //!
@@ -356,7 +356,7 @@ error: failed to publish to registry at https://crates.io
 Caused by:
   the remote server responded with an error (status 400 Bad Request): missing or empty metadata fields: description, license.</code></pre>
 
-        <p>Обязательны <code>description</code> (пара предложений — она показывается в результатах поиска) и <code>license</code>. Значение лицензии берут из списка идентификаторов SPDX; для MIT это просто <code>"MIT"</code>. Если лицензия не входит в SPDX, положите её текст в файл и укажите его через <code>license-file</code>. Многие в сообществе Rust используют двойную лицензию <code>"MIT OR Apache-2.0"</code> — идентификаторы можно перечислять через <code>OR</code>.</p>
+        <p>Укажите <code>description</code> (для поиска) и сведения о лицензии: <code>license</code> либо файл лицензии. Укажите SPDX-идентификатор, например <code>"MIT"</code>; для другой лицензии — файл через <code>license-file</code>. Несколько вариантов соединяются <code>OR</code>, например <code>"MIT OR Apache-2.0"</code>.</p>
 
         <p>Готовый к публикации манифест выглядит примерно так:</p>
 
@@ -403,7 +403,7 @@ license = "MIT OR Apache-2.0"
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">ℹ️</span> Что попадёт в пакет</p>
-          <p>Cargo включает в архив исходники пакета (обычно файлы под контролем версий), игнорируя <code>target</code> и файлы из <code>.gitignore</code>. Список можно дополнительно ограничить полем <code>include</code> или исключить полем <code>exclude</code> в <code>[package]</code>. После упаковки обязательно просмотрите содержимое: в архив не должны попасть ключи, пароли и прочие секреты.</p>
+          <p>Cargo упаковывает исходники, обычно исключая <code>target</code> и файлы, указанные в <code>.gitignore</code>. Поля <code>include</code>, <code>exclude</code> в <code>[package]</code> управляют составом архива. Проверьте, что в нём нет паролей, ключей и секретов.</p>
         </div>
 
         <h3>Публикация</h3>
@@ -430,7 +430,7 @@ You may press ctrl-c to skip waiting; the crate should be available shortly.
         </div>
 
         <h3>Новая версия и semver</h3>
-        <p>Внесли изменения — поднимите <code>version</code> в <code>Cargo.toml</code> и снова выполните <code>cargo publish</code>. Какой номер поставить, подсказывают правила <strong>семантического версионирования</strong> (semver): несовместимые изменения API — увеличиваем мажорную часть (<code>1.0.0</code> → <code>2.0.0</code>), новая функциональность без поломок — минорную (<code>1.0.0</code> → <code>1.1.0</code>), исправление ошибки — патч (<code>1.0.0</code> → <code>1.0.1</code>). Для версий <code>0.x.y</code> действуют особые, более мягкие правила.</p>
+        <p>Перед следующим <code>cargo publish</code> увеличьте <code>version</code> в <code>Cargo.toml</code> по правилам <strong>семантического версионирования</strong> (semver): несовместимость — major (<code>1.0.0</code> → <code>2.0.0</code>), совместимая функциональность — minor (<code>1.0.0</code> → <code>1.1.0</code>), исправление — patch (<code>1.0.0</code> → <code>1.0.1</code>). Для <code>0.x.y</code> действуют особые правила.</p>
 
         <div class="callout pitfall">
           <p class="callout-title"><span class="ico" aria-hidden="true">🕳️</span> Частая ошибка</p>
@@ -519,7 +519,7 @@ members = ["adder"]</code></pre>
 │       └── main.rs
 └── target</code></pre>
 
-        <p>Даже если запустить <code>cargo build</code> из каталога <code>adder</code>, результат окажется в <code>add/target</code>, а не в <code>add/adder/target</code>. Крейты в рабочем пространстве созданы, чтобы зависеть друг от друга: при отдельных каталогах <code>target</code> каждому пришлось бы заново компилировать всё рабочее пространство. Общий каталог избавляет от лишних пересборок.</p>
+        <p>Даже <code>cargo build</code> из <code>adder</code> использует <code>add/target</code>, а не <code>add/adder/target</code>. Общий <code>target</code> избавляет зависимые крейты рабочего пространства от повторной компиляции.</p>
 
         <h3>Второй пакет и библиотека</h3>
         <p>Создадим библиотечный крейт <code>add_one</code>:</p>
@@ -639,7 +639,7 @@ running 0 tests</code></pre>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Совет</p>
-          <p>По мере роста проекта рабочее пространство помогает разбить монолит на маленькие, понятные компоненты и упрощает согласованную работу над ними. Если же нужно, чтобы команды без <code>-p</code> по умолчанию работали только с частью пакетов, в <code>[workspace]</code> есть поле <code>default-members</code> — список пакетов по умолчанию. А рабочую практику можно закрепить, добавив в проект ещё и крейт <code>add_two</code> по образцу <code>add_one</code>.</p>
+          <p>Рабочие пространства упрощают разработку нескольких пакетов. Чтобы команды без <code>-p</code> выбирали часть пакетов, укажите <code>default-members</code> в <code>[workspace]</code>. Для практики добавьте <code>add_two</code> по образцу <code>add_one</code>.</p>
         </div>
 
         <details class="quiz">
@@ -661,7 +661,7 @@ running 0 tests</code></pre>
         <!-- ============================================================ -->
         <h2 id="ustanovka" data-keywords="установка программ cargo install бинарные крейты binary target ripgrep --path --root PATH .cargo/bin cargo uninstall обновление установка из crates.io расширения">Установка программ</h2>
 
-        <p>Команда <code>cargo install</code> устанавливает <strong>бинарные крейты</strong> (binary crates) — программы, написанные на Rust и опубликованные на crates.io, — чтобы ими можно было пользоваться локально. Это не замена системному менеджеру пакетов (apt, dnf, brew): это удобный способ поставить инструмент, которым поделился другой разработчик. Устанавливать можно только пакеты, у которых есть <strong>бинарная цель</strong> (binary target): файл <code>src/main.rs</code> или другая цель, указанная в манифесте. Библиотечный крейт сам по себе не запускается. Обычно крейт пишет в README, библиотека это, программа или и то и другое.</p>
+        <p><code>cargo install</code> устанавливает <strong>бинарные крейты</strong> (binary crates) из crates.io для локального запуска. Это не замена apt, dnf или brew. Пакету нужна <strong>бинарная цель</strong> (binary target) — <code>src/main.rs</code> или цель в манифесте. Библиотека сама не запускается; тип крейта описывают в README.</p>
 
         <h3>Где оказываются программы</h3>
         <p>Все установленные бинарники попадают в подкаталог <code>bin</code> каталога установки. Если Rust поставлен через rustup.rs без особых настроек, это <code>$HOME/.cargo/bin</code>. Убедитесь, что этот каталог есть в <code>$PATH</code>, иначе команды не будут находиться:</p>
@@ -764,7 +764,7 @@ t = "test"
 rr = "run --release"
 bb = "build --all-targets"</code></pre>
 
-        <p>После этого <code>cargo b</code> соберёт проект, <code>cargo t</code> запустит тесты, а <code>cargo rr</code> — релизную сборку. Алиас может включать аргументы, как <code>build --all-targets</code>, и даже вызывать другие алиасы. Посмотреть на результат можно всё той же командой <code>cargo --list</code>: алиасы тоже попадают в её вывод.</p>
+        <p><code>cargo b</code> собирает проект, <code>cargo t</code> запускает тесты, <code>cargo rr</code> — релизную сборку. Алиасы допускают аргументы (<code>build --all-targets</code>) и другие алиасы. Список: <code>cargo --list</code>.</p>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Совет</p>
@@ -773,7 +773,7 @@ bb = "build --all-targets"</code></pre>
 
         <div class="callout pitfall">
           <p class="callout-title"><span class="ico" aria-hidden="true">🕳️</span> Имя файла важно</p>
-          <p>Расширение сработает, только если имя исполняемого файла начинается с <code>cargo-</code>. Файл <code>my-tool</code> в <code>$PATH</code> не станет командой <code>cargo my-tool</code>; назовите его <code>cargo-my-tool</code>. И помните, что алиас не может перекрыть встроенную команду Cargo: имя вроде <code>build</code> в <code>[alias]</code> просто не сработает.</p>
+          <p>Для расширения требуется префикс <code>cargo-</code>: <code>my-tool</code> в <code>$PATH</code> не создаст <code>cargo my-tool</code>, нужен <code>cargo-my-tool</code>. Алиас <code>build</code> в <code>[alias]</code> не переопределит встроенную команду Cargo.</p>
         </div>
 
         <details class="quiz">
@@ -821,7 +821,7 @@ bb = "build --all-targets"</code></pre>
 
       <div class="callout tip">
         <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Куда дальше</p>
-        <p>Cargo и crates.io открыли вам дорогу к экосистеме Rust: вы умеете настраивать сборку, документировать и публиковать код, организовывать большие проекты и ставить инструменты. В следующей главе — <strong>умные указатели</strong> (smart pointers): <code>Box&lt;T&gt;</code>, <code>Rc&lt;T&gt;</code>, <code>RefCell&lt;T&gt;</code> и другие типы, которые дают больше возможностей, чем обычные ссылки, и позволяют работать с данными в куче, общим владением и внутренней изменяемостью.</p>
+        <p>Далее — <strong>умные указатели</strong> (smart pointers): <code>Box&lt;T&gt;</code>, <code>Rc&lt;T&gt;</code>, <code>RefCell&lt;T&gt;</code> для хранения в куче, общего владения и внутренней изменяемости.</p>
       </div>
 
       <nav class="chapter-nav" id="chapter-nav" aria-label="Соседние главы"></nav>

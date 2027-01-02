@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 15 <span class="dot"></span> 3-е издание <span class="dot"></span> ~56 мин</div>
           <h1>Умные указатели</h1>
-          <p class="lead">Обычная ссылка в Rust безопасна, но умеет только одно — заимствовать данные. Когда нужно владеть значением в куче, делить владение между несколькими частями программы или менять данные через неизменяемую ссылку, на сцену выходят <strong>умные указатели</strong> (smart pointers): <code>Box&lt;T&gt;</code>, <code>Rc&lt;T&gt;</code>, <code>RefCell&lt;T&gt;</code> и их спутники. За ними стоят два трейта — <code>Deref</code> и <code>Drop</code>; вместе они дают гибкость без сборщика мусора, а цена — несколько правил, которые нужно знать.</p>
+          <p class="lead"><strong>Умные указатели</strong> (smart pointers) расширяют заимствование: <code>Box&lt;T&gt;</code> владеет данными в куче, <code>Rc&lt;T&gt;</code> разделяет владение, <code>RefCell&lt;T&gt;</code> допускает изменение через неизменяемую ссылку. Трейты <code>Deref</code> и <code>Drop</code> позволяют работать с ними и освобождать ресурсы без GC.</p>
           <div class="chapter-meta">
             <span class="chip">📖 56 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
@@ -107,7 +107,7 @@
         </div>
 
         <h3>Что такое Box&lt;T&gt; и зачем он нужен</h3>
-        <p><code>Box&lt;T&gt;</code> — самый простой умный указатель. Он кладёт значение типа <code>T</code> в кучу, а в переменной на стеке остаётся только указатель на эту область. Никаких дополнительных возможностей, кроме хранения в куче и индирекции, у <code>Box</code> нет — и накладных расходов тоже, если не считать самой аллокации.</p>
+        <p><code>Box&lt;T&gt;</code> хранит <code>T</code> в куче, а указатель — в значении <code>Box</code>. Кроме выделения памяти и косвенного доступа, дополнительных расходов и возможностей нет.</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
     let b = Box::new(5);
@@ -126,7 +126,7 @@ b = 5</code></pre>
           <li><strong>Нужен трейт-объект.</strong> Когда важно не конкретное имя типа, а то, что он реализует некоторый трейт: <code>Box&lt;dyn Trait&gt;</code>. Трейт-объекты подробно разбираются в главе 18; там же пригодится всё, что вы узнаете здесь.</li>
         </ul>
 
-        <p>В реальном коде <code>Box</code> часто встречается в виде <code>Box&lt;dyn Error&gt;</code> — универсального «какого-то типа ошибки» для возврата из <code>main</code> или функций, — а также <code>Box&lt;[T]&gt;</code> для владеемого среза в куче. Это всё те же две идеи: известный размер указателя и владение данными в куче.</p>
+        <p><code>Box</code> применяется как <code>Box&lt;dyn Error&gt;</code> для разных типов ошибок из <code>main</code> и функций, а <code>Box&lt;[T]&gt;</code> — для владеющего среза в куче.</p>
 
         <h3>Рекурсивные типы и список Cons</h3>
         <p>Рекурсивный тип содержит в себе значение того же типа. Классический учебный пример — <strong>cons-список</strong> (cons list) из Lisp: вложенные пары «значение и следующий элемент». Список <code>1, 2, 3</code> выглядит так:</p>
@@ -450,10 +450,10 @@ CustomSmartPointers created
 Dropping CustomSmartPointer with data `other stuff`!
 Dropping CustomSmartPointer with data `my stuff`!</code></pre>
 
-        <p>В <code>main</code> создаются <code>c</code>, затем <code>d</code>, после чего печатается строка <code>CustomSmartPointers created</code>. В конце <code>main</code> обе переменные выходят из области видимости, и Rust сам вызывает наш <code>drop</code>. В реальном коде вместо <code>println!</code> здесь была бы настоящая очистка.</p>
+        <p>В <code>main</code> создаются <code>c</code> и <code>d</code>, выводится <code>CustomSmartPointers created</code>. При выходе из <code>main</code> Rust вызывает <code>drop</code> для обеих переменных. Вместо <code>println!</code> при необходимости очищают ресурс.</p>
 
         <h3>Порядок вызова: LIFO</h3>
-        <p>Обратите внимание на порядок вывода: сначала удаляется <code>d</code>, потом <code>c</code>. Переменные удаляются в порядке, <strong>обратном порядку создания</strong> (LIFO, last in — first out, «последним создан — первым удалён»). Это логично: более поздние значения могут ссылаться на более ранние, поэтому к моменту удаления раннего всё, что на него ссылалось, уже удалено.</p>
+        <p>Сначала удаляется <code>d</code>, затем <code>c</code>: <strong>в обратном порядке создания</strong> (LIFO, last in — first out). Более поздние значения могут ссылаться на ранние, поэтому удаляются раньше.</p>
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Drop и владение</p>
@@ -545,7 +545,7 @@ CustomSmartPointer dropped before the end of main</code></pre>
 
         <div class="callout analogy">
           <p class="callout-title"><span class="ico" aria-hidden="true">📺</span> Аналогия: телевизор в гостиной</p>
-          <p>Представьте телевизор в общей комнате. Первый вошедший включает его, остальные просто присоединяются к просмотру. Когда уходит последний зритель, он выключает телевизор. Если кто-то выключит его, пока другие ещё смотрят, будет скандал. <code>Rc&lt;T&gt;</code> — это «последний уходящий выключает свет»: данные удаляются, только когда ушли все владельцы.</p>
+          <p><code>Rc&lt;T&gt;</code> напоминает общий телевизор: каждый зритель — владелец, последний ушедший выключает телевизор. Данные освобождаются при уходе последнего владельца.</p>
         </div>
 
         <div class="callout note">
@@ -897,7 +897,7 @@ a after = Cons(RefCell { value: 15 }, Nil)
 b after = Cons(RefCell { value: 3 }, Cons(RefCell { value: 15 }, Nil))
 c after = Cons(RefCell { value: 4 }, Cons(RefCell { value: 15 }, Nil))</code></pre>
 
-        <p>Разберём, что произошло. <code>value</code> — это <code>Rc&lt;RefCell&lt;i32&gt;&gt;</code>; <code>Rc::clone(&amp;value)</code> делает так, что и <code>value</code>, и <code>a</code> владеют одним внутренним числом. Списки <code>b</code> и <code>c</code> через <code>Rc::clone(&amp;a)</code> делят хвост <code>a</code>. Затем <code>value.borrow_mut()</code> автоматически разыменовывает <code>Rc</code> до <code>RefCell</code> и даёт <code>RefMut&lt;i32&gt;</code>, а <code>*</code> и <code>+= 10</code> меняют число с 5 на 15. Это изменение видят все три списка, потому что это одно и то же значение в куче.</p>
+        <p><code>value</code> имеет тип <code>Rc&lt;RefCell&lt;i32&gt;&gt;</code>. После <code>Rc::clone(&amp;value)</code> <code>value</code> и <code>a</code> делят число; <code>b</code> и <code>c</code> через <code>Rc::clone(&amp;a)</code> делят хвост <code>a</code>. <code>value.borrow_mut()</code> разыменовывает <code>Rc</code> до <code>RefCell</code> и возвращает <code>RefMut&lt;i32&gt;</code>; <code>*</code> и <code>+= 10</code> увеличивают число с 5 до 15 для всех трёх списков.</p>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: интерьерная изменяемость (interior mutability)</p>
@@ -933,10 +933,10 @@ c after = Cons(RefCell { value: 4 }, Cons(RefCell { value: 15 }, Nil))</code></p
         <!-- ============================================================ -->
         <h2 id="cikly-ssylok" data-keywords="циклы ссылок reference cycles утечка памяти memory leak Rc RefCell tail next Weak&lt;T&gt; downgrade upgrade strong_count weak_count дерево Node parent children RefCell&lt;Weak&lt;Node&gt;&gt; RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;">Циклы ссылок</h2>
 
-        <p>Гарантии безопасности Rust не позволяют случайно получить висячую ссылку или двойное освобождение, но полностью запретить <strong>утечки памяти</strong> (memory leaks) они не могут. Утечка — это память, которая никогда не будет освобождена. Для Rust утечка безопасна, и создать её проще всего с помощью <code>Rc&lt;T&gt;</code> и <code>RefCell&lt;T&gt;</code>: достаточно замкнуть ссылки в цикл. Тогда счётчик каждого элемента никогда не дойдёт до нуля, и значения не будут удалены.</p>
+        <p>Rust предотвращает висячие ссылки и двойное освобождение, но допускает <strong>утечки памяти</strong> (memory leaks): память, которая не освобождается. Цикл ссылок из <code>Rc&lt;T&gt;</code> и <code>RefCell&lt;T&gt;</code> не позволяет счётчикам обнулиться; значения остаются в куче.</p>
 
         <h3>Как создать цикл ссылок</h3>
-        <p>Возьмём ещё одну вариацию <code>List</code>. Теперь второй элемент варианта <code>Cons</code> — это <code>RefCell&lt;Rc&lt;List&gt;&gt;</code>: мы хотим менять не число, а то, на какой список указывает текущий элемент. Добавим метод <code>tail</code>, который возвращает ссылку на этот «хвост»:</p>
+        <p>В <code>List</code> заменим второй элемент <code>Cons</code> на <code>RefCell&lt;Rc&lt;List&gt;&gt;</code>, чтобы менять ссылку на следующий список. Метод <code>tail</code> возвращает ссылку на хвост:</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>use crate::List::{Cons, Nil};
 use std::cell::RefCell;
@@ -999,11 +999,11 @@ a rc count after changing a = 2</code></pre>
 
         <div class="callout analogy">
           <p class="callout-title"><span class="ico" aria-hidden="true">🔁</span> Аналогия: двое держат дверь</p>
-          <p>Представьте две комнаты, соединённые дверьми: <code>a</code> держит дверь в <code>b</code>, а <code>b</code> — дверь в <code>a</code>. Пока каждый считает, что за дверью есть кто-то живой, ни одну комнату нельзя снести. Счётчик ссылок — это число «держателей»; в цикле он никогда не станет нулём.</p>
+          <p><code>a</code> владеет ссылкой на <code>b</code>, а <code>b</code> — на <code>a</code>. Как две комнаты, которые удерживают друг друга открытыми: в цикле счётчики не достигают нуля.</p>
         </div>
 
         <h3>Почему возникает утечка</h3>
-        <p>Причина проста: <code>Rc&lt;T&gt;</code> освобождает данные, только когда <code>strong_count</code> равен нулю. В цикле каждый узел поддерживает жизнь следующего, поэтому счётчики не обнуляются даже после выхода всех внешних переменных. Компилятор такой цикл не видит: с точки зрения владения всё корректно, просто логика программы замкнула владельцев друг на друга.</p>
+        <p><code>Rc&lt;T&gt;</code> освобождает данные при <code>strong_count</code>, равном нулю. Каждый узел цикла удерживает следующий даже после уничтожения внешних владельцев. Компилятор не обнаружит логический цикл владения.</p>
 
         <p>Утечка — это не неопределённое поведение, а <strong>логическая ошибка</strong>. Если программа долго живёт и много таких данных накапливает, она начнёт есть больше памяти, чем нужно, вплоть до нехватки памяти в системе. Защита — тесты, код-ревью и аккуратное проектирование: если есть комбинация <code>RefCell&lt;T&gt;</code>, содержащего <code>Rc&lt;T&gt;</code>, или похожая вложенность, следите, чтобы не замкнуть ссылки. Второй способ — разделить ссылки на владеющие и невладеющие; для этого есть <code>Weak&lt;T&gt;</code>.</p>
 
@@ -1086,7 +1086,7 @@ leaf parent = Some(Node { value: 5, parent: RefCell { value: (Weak) }, children:
 
         <p>Поле <code>children</code> имеет тип <code>RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;</code>: родитель владеет детьми через <code>Rc</code> и может менять их список через <code>RefCell</code>. Поле <code>parent</code> — <code>RefCell&lt;Weak&lt;Node&gt;&gt;</code>: ребёнок ссылается на родителя слабо, а <code>RefCell</code> позволяет записать эту ссылку после создания узла.</p>
 
-        <p>Сначала <code>leaf.parent</code> пуст, поэтому <code>upgrade()</code> возвращает <code>None</code>. Затем <code>branch</code> получает <code>leaf</code> в дети через <code>Rc::clone</code>, а <code>leaf.parent</code> получает слабую ссылку на <code>branch</code> через <code>Rc::downgrade</code>. Второй <code>upgrade()</code> возвращает <code>Some(Node { ... })</code>. Обратите внимание на <code>(Weak)</code> в выводе: при печати слабые ссылки не разворачиваются, поэтому бесконечного вывода и переполнения стека, как в прошлом примере, не происходит.</p>
+        <p>Пустой <code>leaf.parent</code>: <code>upgrade()</code> даёт <code>None</code>. Затем <code>branch</code> получает <code>leaf</code> через <code>Rc::clone</code>, а <code>leaf.parent</code> ссылается на <code>branch</code> через <code>Rc::downgrade</code>. Второй <code>upgrade()</code> даёт <code>Some(Node { ... })</code>. Слабая ссылка выводится как <code>(Weak)</code>, без рекурсии и переполнения стека.</p>
 
         <h3>strong_count и weak_count в динамике</h3>
         <p>Посмотрим на счётчики явно. Создадим <code>branch</code> во внутренней области видимости и напечатаем <code>Rc::strong_count</code> и <code>Rc::weak_count</code> для обоих узлов:</p>

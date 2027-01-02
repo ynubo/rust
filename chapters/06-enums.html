@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 6 <span class="dot"></span> 3-е издание <span class="dot"></span> ~26 мин</div>
           <h1>Перечисления и <code>match</code></h1>
-          <p class="lead">Структура описывает «и то, и это». Перечисление (enum) — «или то, или это»: значение бывает одного из нескольких вариантов, и у каждого варианта могут быть свои данные. А <code>match</code> умеет аккуратно разобрать любой вариант, не забыв ни одного.</p>
+          <p class="lead">Структура объединяет значения, перечисление (enum) задаёт один из вариантов с собственными данными. <code>match</code> обрабатывает варианты исчерпывающе.</p>
           <div class="chapter-meta">
             <span class="chip">📖 26 мин чтения</span>
             <span class="chip">Уровень: новичок</span>
@@ -177,7 +177,7 @@ let m = Message::Write(String::from("hello"));
 m.call(); // внутри call &amp;self указывает на Message::Write("hello")</code></pre>
 
         <h3><code>Option&lt;T&gt;</code>: значение есть или его нет</h3>
-        <p>Ещё один важный пример перечисления — <code>Option&lt;T&gt;</code> из стандартной библиотеки. Он выражает очень частую ситуацию: значение либо <strong>есть</strong>, либо его <strong>нет</strong>. Например, первый элемент непустого списка существует, а пустого — нет.</p>
+        <p><code>Option&lt;T&gt;</code> — перечисление стандартной библиотеки: значение <strong>есть</strong> или его <strong>нет</strong>. Например, у пустого списка нет первого элемента.</p>
 
         <div class="callout note">
           <p class="callout-title"><span class="ico" aria-hidden="true">📝</span> Проблема <code>null</code></p>
@@ -216,7 +216,7 @@ error[E0277]: cannot add `Option&lt;i8&gt;` to `i8`
   |
   = help: the trait `Add&lt;Option&lt;i8&gt;&gt;` is not implemented for `i8`</code></pre>
 
-        <p>Это не придирка: Rust просто не знает, как сложить число с «числом, которого, может быть, нет». Если у переменной тип <code>i8</code>, она гарантированно содержит число — проверять на «ничто» не нужно. Если тип <code>Option&lt;i8&gt;</code>, компилятор заставит сначала явно обработать оба случая: <code>Some</code> и <code>None</code>.</p>
+        <p><code>i8</code> гарантированно содержит число. <code>Option&lt;i8&gt;</code> может не содержать значения, поэтому компилятор требует явно обработать <code>Some</code> и <code>None</code> перед сложением.</p>
         <p>Иными словами, <code>Option&lt;T&gt;</code> нужно превратить в <code>T</code>, прежде чем делать с ним операции <code>T</code>. Зато риск «предположить, что значение есть, когда его нет» исчезает ещё на этапе компиляции. У <code>Option&lt;T&gt;</code> есть много полезных методов — их стоит посмотреть в документации.</p>
         <p>Как же достать значение из <code>Some</code> и обработать <code>None</code>? Для этого есть <code>match</code> — о нём следующий раздел.</p>
 
@@ -444,7 +444,7 @@ match config_max {
     _ =&gt; (), // приходится писать, чтобы match был исчерпывающим
 }</code></pre>
 
-        <p>Ветвь <code>_ =&gt; ()</code> ничего не делает — просто заглушка для компилятора. С <code>if let</code> то же самое пишется короче:</p>
+        <p>Ветка <code>_ =&gt; ()</code> ничего не делает. <code>if let</code> позволяет записать это короче:</p>
 
         <pre data-lang="rust" data-title="пример"><code>let config_max = Some(3u8);
 if let Some(max) = config_max {
@@ -466,7 +466,7 @@ if let Coin::Quarter(state) = coin {
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Плата за краткость</p>
-          <p><code>if let</code> короче и требует меньше отступов, но теряет проверку исчерпываемости: компилятор больше не следит, что вы обработали все варианты. Выбирайте осознанно: <code>match</code> — когда важно ничего не забыть, <code>if let</code> — когда нужен один случай. По сути <code>if let</code> — синтаксический сахар для <code>match</code>, который выполняет код при совпадении с одним шаблоном и игнорирует остальные.</p>
+          <p><code>if let</code> компактнее, но не проверяет исчерпываемость. <code>match</code> нужен для обработки всех вариантов, <code>if let</code> — одного. <code>if let</code> соответствует <code>match</code> с одной содержательной веткой и игнорированием остальных.</p>
         </div>
 
         <h3>Оставаться на «счастливом пути»: <code>let...else</code></h3>

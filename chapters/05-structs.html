@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 5 <span class="dot"></span> 3-е издание <span class="dot"></span> ~20 мин</div>
           <h1>Структуры</h1>
-          <p class="lead">Структура (struct) — способ создать собственный тип, собрав вместе связанные значения и дав каждому из них имя. На структурах держится почти весь код на Rust: от маленьких конфигураций до целых игровых миров.</p>
+          <p class="lead">Структура (struct) создаёт собственный тип из связанных именованных значений — полей.</p>
           <div class="chapter-meta">
             <span class="chip">📖 20 мин чтения</span>
             <span class="chip">Уровень: новичок</span>
@@ -80,7 +80,7 @@
         <!-- ============================================================ -->
         <h2 id="opredelenie-struktur" data-keywords="структуры struct определение структуры поля field экземпляр instance точка field init shorthand сокращённая инициализация struct update syntax обновление кортежная структура tuple struct unit-like структура без полей методы инициализация struct User String lifetimes E0106">Определение структур</h2>
 
-        <p>Структуры похожи на кортежи: и те и другие собирают вместе несколько связанных значений, возможно разных типов. Отличие в том, что у структуры каждое значение имеет <strong>имя</strong> — <strong>поле</strong> (field). Не нужно помнить, что «первое — ширина, второе — высота»: имена говорят сами за себя, и порядок полей не важен.</p>
+        <p>Структуры, как кортежи, объединяют значения разных типов. У структуры каждое значение имеет <strong>имя</strong> — <strong>поле</strong> (field). В отличие от кортежа, важны имена полей, а не их порядок.</p>
 
         <pre data-lang="rust" data-title="src/main.rs"><code>struct User {
     active: bool,
@@ -225,7 +225,7 @@ help: consider introducing a named lifetime parameter
 3 ~     username: &amp;'a str,
   |</code></pre>
 
-        <p>Пока просто запомните правило: если структура должна хранить текст, который ей не принадлежит, понадобятся времена жизни; если можно обойтись владением — берите <code>String</code>.</p>
+        <p>Для хранения заимствованного текста нужны времена жизни; если структура может владеть текстом, используйте <code>String</code>.</p>
 
         <details class="quiz">
           <summary>Почему <code>let user2 = User { email: ..., ..user1 };</code> может сделать <code>user1</code> недействительной?</summary>
@@ -264,7 +264,7 @@ fn area(width: u32, height: u32) -&gt; u32 {
         <pre data-lang="console" data-title="терминал"><code>$ cargo run
 The area of the rectangle is 1500 square pixels.</code></pre>
 
-        <p>Код работает, но посмотрите на сигнатуру <code>area(width: u32, height: u32)</code>: из неё не видно, что <code>width</code> и <code>height</code> относятся к одному прямоугольнику. А если в функции будет не два, а пять параметров, перепутать их станет очень легко.</p>
+        <p>Сигнатура <code>area(width: u32, height: u32)</code> не показывает, что <code>width</code> и <code>height</code> — размеры одного прямоугольника. Чем больше параметров, тем легче их перепутать.</p>
 
         <h3>Попытка с кортежем</h3>
         <p>Можно сгруппировать ширину и высоту в кортеж:</p>
@@ -315,10 +315,10 @@ fn area(rectangle: &amp;Rectangle) -&gt; u32 {
           <li>передали в <code>area</code> не владение, а <strong>ссылку</strong> <code>&amp;rect1</code> — функция только читает поля, а <code>main</code> продолжает владеть прямоугольником.</li>
         </ul>
 
-        <p>Теперь сигнатура <code>fn area(rectangle: &amp;Rectangle) -&gt; u32</code> говорит ровно то, что делает: «считает площадь прямоугольника по его ширине и высоте». Имена полей сами документируют код. Заметьте: обращение к полям по ссылке не перемещает значения — поэтому структуры так часто передают по ссылке.</p>
+        <p>Сигнатура <code>fn area(rectangle: &amp;Rectangle) -&gt; u32</code> яснее описывает назначение функции. Имена полей указывают размеры; доступ к ним через ссылку не перемещает значения.</p>
 
         <h3>Печать структуры: <code>Debug</code></h3>
-        <p>Хочется иногда напечатать экземпляр целиком — посмотреть все поля при отладке. Сначала попробуем привычное <code>println!("rect1 is {rect1}")</code> — и получим ошибку:</p>
+        <p>Для отладки попробуем вывести все поля через <code>println!("rect1 is {rect1}")</code>. Получим ошибку:</p>
 
         <pre data-lang="console" data-title="терминал"><code>error[E0277]: `Rectangle` doesn't implement `std::fmt::Display`
 help: the trait `std::fmt::Display` is not implemented for `Rectangle`</code></pre>
@@ -388,7 +388,7 @@ fn main() {
     height: 50,
 }</code></pre>
 
-        <p>Обратите внимание: <code>dbg!</code> забирает выражение по значению, как и <code>println!</code>… точнее, <code>println!</code> берёт ссылку, а <code>dbg!</code> — владение и возвращает его обратно. Для <code>rect1</code> мы передали <code>&amp;rect1</code>, чтобы не забирать структуру. И ещё деталь: <code>dbg!</code> пишет в поток ошибок (stderr), а <code>println!</code> — в стандартный вывод (stdout).</p>
+        <p><code>dbg!</code> принимает выражение во владение и возвращает его; <code>println!</code> заимствует его. Передаём для <code>rect1</code> ссылку <code>&amp;rect1</code>. <code>dbg!</code> пишет в stderr, <code>println!</code> — в stdout.</p>
 
         <p>Атрибут <code>derive</code> умеет не только <code>Debug</code>: с его помощью подключают и другие полезные трейты (<code>Clone</code>, <code>Copy</code>, <code>PartialEq</code> и другие, полный список — в приложении 22.3).</p>
 
@@ -484,7 +484,7 @@ fn main() {
     }
 }</code></pre>
 
-        <p>Скобки снимают неоднозначность: <code>rect1.width()</code> — вызов метода, <code>rect1.width</code> — чтение поля. Обычно такие методы-<strong>геттеры</strong> (getters) просто возвращают поле. В Rust они не генерируются автоматически (в отличие от некоторых других языков), зато есть смысл писать их вручную: поле можно сделать приватным, а метод — публичным, открыв только чтение (подробнее о приватности — в главе 7).</p>
+        <p><code>rect1.width()</code> вызывает метод, <code>rect1.width</code> читает поле. Методы-<strong>геттеры</strong> (getters) возвращают поля; Rust не генерирует их автоматически. Приватное поле и публичный геттер открывают чтение (приватность — глава 7).</p>
 
         <h3>Где оператор <code>-&gt;</code>?</h3>
         <p>В C и C++ для вызова метода через указатель пишут <code>object-&gt;method()</code>, а через сам объект — <code>object.method()</code>. В Rust оператора <code>-&gt;</code> для методов нет: работает <strong>автоматическое заимствование и разыменование</strong>.</p>

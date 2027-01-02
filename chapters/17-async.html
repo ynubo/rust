@@ -57,7 +57,7 @@
         <header class="chapter-head">
           <div class="chapter-kicker">Глава 17 <span class="dot"></span> 3-е издание <span class="dot"></span> ~48 мин</div>
           <h1>Асинхронность: async и await</h1>
-          <p class="lead">Потоки из главы 16 решают задачу конкурентности, но каждый поток — дорогой ресурс операционной системы. Когда программа в основном ждёт сеть или диск, выгоднее описать работу как <strong>futures</strong> и дать рантайму самому решать, что запускать прямо сейчас. В этой главе — <code>async</code> и <code>.await</code>, конкурентное ожидание нескольких futures, потоки значений (streams), устройство трейтов <code>Future</code> и <code>Stream</code>, а также то, как задачи соотносятся с потоками и когда что выбирать.</p>
+          <p class="lead">Потоки ОС требуют памяти и ресурсов ядра. Для операций ожидания сети или диска удобны <strong>futures</strong>: рантайм планирует их выполнение. Темы: <code>async</code>, <code>.await</code>, конкурентное ожидание, потоки значений (streams), трейты <code>Future</code>, <code>Stream</code> и выбор между задачами и потоками.</p>
           <div class="chapter-meta">
             <span class="chip">📖 48 мин чтения</span>
             <span class="chip">Уровень: продвинутый</span>
@@ -167,7 +167,7 @@ fn page_title(url: &amp;str) -&gt; impl Future&lt;Output = Option&lt;String&gt;&
     }
 }</code></pre>
 
-        <p>Здесь <code>impl Future&lt;Output = Option&lt;String&gt;&gt;</code> означает «возвращается какой-то тип, реализующий <code>Future</code>, чей результат — <code>Option&lt;String&gt;</code>». Связанный тип <code>Output</code> играет ту же роль, что <code>Item</code> у итераторов. Ключевое слово <code>move</code> в <code>async move</code> нужно, чтобы блок забрал параметр <code>url</code> во владение: future может пережить вызов функции, а ссылка на локальные данные жила бы недостаточно долго.</p>
+        <p><code>impl Future&lt;Output = Option&lt;String&gt;&gt;</code> возвращает тип, реализующий <code>Future</code> с результатом <code>Option&lt;String&gt;</code>. Ассоциированный <code>Output</code> аналогичен <code>Item</code> у итератора. <code>move</code> в <code>async move</code> захватывает <code>url</code> по значению, чтобы future могла пережить вызов функции.</p>
 
         <p>Теперь попробуем вызвать <code>page_title</code> из <code>main</code>. Кажется логичным пометить <code>main</code> как <code>async</code>, но так делать нельзя.</p>
 
@@ -233,7 +233,7 @@ The title for https://www.rust-lang.org was
 
         <div class="callout warn">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> <code>.await</code> — только внутри async</p>
-          <p>Использовать <code>.await</code> можно лишь внутри <code>async</code>-функции или <code>async</code>-блока. В обычной функции он не скомпилируется. Если рантайм предоставляет макрос вроде <code>#[tokio::main]</code>, он просто переписывает <code>async fn main</code> в обычную <code>fn main</code>, которая запускает future, — примерно так же, как мы сделали вручную с <code>trpl::block_on</code>.</p>
+          <p><code>.await</code> допустим только внутри <code>async</code>-функции или <code>async</code>-блока. Макрос <code>#[tokio::main]</code> преобразует <code>async fn main</code> в обычную <code>fn main</code>, запускающую future, как <code>trpl::block_on</code>.</p>
         </div>
 
         <details class="quiz">
@@ -347,7 +347,7 @@ hi number 9 from the first task!</code></pre>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Совет: join или spawn_task</p>
-          <p><code>trpl::join</code> выполняет несколько futures конкурентно внутри <em>одной</em> задачи — без создания новой единицы планирования. <code>trpl::spawn_task</code> создаёт отдельную задачу, которую многопоточный рантайм может отправить на другое ядро. Если нужно просто дождаться нескольких futures вместе, обычно достаточно <code>join</code>.</p>
+          <p><code>trpl::join</code> выполняет futures конкурентно в <em>одной</em> задаче. <code>trpl::spawn_task</code> создаёт отдельную задачу, которую многопоточный рантайм может запустить на другом ядре. Для совместного ожидания обычно хватает <code>join</code>.</p>
         </div>
 
         <p>Обмен сообщениями между futures устроен так же, как между потоками. <code>trpl::channel</code> возвращает пару «отправитель — получатель»; <code>tx.send(val)</code> не блокирует, потому что канал неограниченный, а <code>rx.recv().await</code> возвращает future. В отличие от синхронного <code>Receiver::recv</code>, асинхронный <code>recv</code> не блокирует поток, а отдаёт управление рантайму, пока сообщение не придёт или канал не закроется.</p>
@@ -392,7 +392,7 @@ received 'from'
 received 'the'
 received 'future'</code></pre>
 
-        <p>Обратите внимание на <code>async move</code> у <code>tx_fut</code>. Без <code>move</code> блок лишь заимствует <code>tx</code>, и отправитель живёт до конца внешнего <code>async</code>-блока, который ждёт <code>trpl::join</code>. Тогда канал никогда не закрывается, <code>rx.recv().await</code> никогда не возвращает <code>None</code>, а цикл <code>while let</code> не заканчивается — программа зависает. С <code>async move</code> <code>tx</code> переходит во владение блока и удаляется, когда блок завершается; канал закрывается, и <code>recv</code> возвращает <code>None</code>.</p>
+        <p>У <code>tx_fut</code> нужен <code>async move</code>. Без <code>move</code> блок заимствует <code>tx</code>, поэтому отправитель живёт во внешнем <code>async</code>-блоке, ожидающем <code>trpl::join</code>. Канал не закроется: <code>rx.recv().await</code> не вернёт <code>None</code>, <code>while let</code> зависнет. С <code>async move</code> <code>tx</code> уничтожается при завершении блока; после закрытия канала <code>recv</code> вернёт <code>None</code>.</p>
 
         <div class="callout pitfall">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Ловушка: один async-блок выполняется последовательно</p>
@@ -480,7 +480,7 @@ received 'future'
 received 'for'
 received 'you'</code></pre>
 
-        <p>Теперь представим, что futures хранятся в векторе и их количество выясняется в рантайме. Каждый <code>async</code>-блок компилятор превращает в <em>уникальный</em> тип, даже если все они возвращают <code>()</code>. Положить разные типы в один <code>Vec</code> нельзя. Попробуем упаковать их в трейт-объекты <code>Box&lt;dyn Future&lt;Output = ()&gt;&gt;</code> и передать в <code>trpl::join_all</code> (листинг 17-23).</p>
+        <p>Если число futures известно только при выполнении, нужен вектор. Каждый <code>async</code>-блок даёт <em>уникальный</em> тип, даже с результатом <code>()</code>; один <code>Vec</code> не хранит разные типы. Попробуем <code>Box&lt;dyn Future&lt;Output = ()&gt;&gt;</code> и <code>trpl::join_all</code> (листинг 17-23).</p>
 
         <pre data-lang="rust" data-title="src/main.rs — листинг 17-23, не скомпилируется"><code>use std::future::Future;
 use std::time::Duration;
@@ -677,7 +677,7 @@ Failed after 2 seconds</code></pre>
 
         <div class="callout pitfall">
           <p class="callout-title"><span class="ico" aria-hidden="true">⚠️</span> Ловушка: select несправедлив</p>
-          <p><code>trpl::select</code> опрашивает аргументы по порядку и не чередует их, как <code>join</code>. В <code>timeout</code> мы специально передаём <code>future_to_try</code> первым: иначе при очень коротком <code>max_time</code> таймер мог бы победить, даже если future уже готов. Другие реализации <code>select</code>, например из <code>futures</code>, могут выбирать аргумент случайно.</p>
+          <p><code>trpl::select</code> опрашивает аргументы по порядку, не чередуя их как <code>join</code>. В <code>timeout</code> передаём <code>future_to_try</code> первым: при коротком <code>max_time</code> таймер иначе мог бы победить уже готовую future. Другие реализации <code>select</code>, например из <code>futures</code>, могут выбирать случайно.</p>
         </div>
 
         <p>Наконец, важное свойство async: рантайм может переключиться на другую future <strong>только</strong> в точке <code>.await</code>. Всё, что находится между точками <code>.await</code>, выполняется синхронно. Если внутри future долго крутится тяжёлый цикл или вызывается блокирующая функция вроде <code>thread::sleep</code>, она не отдаёт управление и «морит голодом» (starves) остальные futures.</p>
@@ -843,7 +843,7 @@ trait Stream {
     ) -&gt; Poll&lt;Option&lt;Self::Item&gt;&gt;;
 }</code></pre>
 
-        <p>Рядом живёт трейт-расширение <code>StreamExt</code>. Он автоматически реализован для всех типов, реализующих <code>Stream</code>, и добавляет удобные методы вроде <code>next</code>, <code>map</code> и <code>filter</code>, а также готовую реализацию <code>next</code> поверх <code>poll_next</code>. Поэтому автору собственного потока достаточно реализовать <code>Stream</code> — и все методы <code>StreamExt</code> станут доступны автоматически.</p>
+        <p><code>StreamExt</code> автоматически реализован для всех типов с <code>Stream</code>. Он добавляет <code>next</code>, <code>map</code>, <code>filter</code> и реализует <code>next</code> через <code>poll_next</code>. Реализуйте <code>Stream</code>, чтобы получить методы <code>StreamExt</code>.</p>
 
         <pre data-lang="rust" data-title="определение трейта StreamExt"><code>trait StreamExt: Stream {
     async fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;
@@ -899,7 +899,7 @@ trait Stream {
         <!-- ============================================================ -->
         <h2 id="trejty-dlya-async" data-keywords="трейты для async Future poll Poll Ready Pending Context Pin Unpin pin! async fn в трейтах async fn in traits Rust 1.75 dyn совместимость dyn-compatible object safety async-trait макрос impl Future возвращаемый тип Send bound RPITIT self-referential самоссылающийся state machine машина состояний E0277">Трейты для async</h2>
 
-        <p>До сих пор мы пользовались <code>async</code>, <code>.await</code> и <code>StreamExt</code> как готовыми инструментами. Иногда полезно заглянуть под капот: понять, как устроен трейт <code>Future</code>, зачем нужны <code>Pin</code> и <code>Unpin</code> и как писать асинхронные методы в трейтах. Начнём с определения <code>Future</code> из стандартной библиотеки.</p>
+        <p>Разберём устройство <code>async</code>, <code>.await</code> и <code>StreamExt</code>: трейт <code>Future</code>, <code>Pin</code>, <code>Unpin</code> и асинхронные методы трейтов. Начнём со стандартного <code>Future</code>.</p>
 
         <pre data-lang="rust" data-title="определение трейта Future"><code>use std::pin::Pin;
 use std::task::{Context, Poll};
@@ -910,7 +910,7 @@ pub trait Future {
     fn poll(self: Pin&lt;&amp;mut Self&gt;, cx: &amp;mut Context&lt;'_&gt;) -&gt; Poll&lt;Self::Output&gt;;
 }</code></pre>
 
-        <p>Связанный тип <code>Output</code> описывает, во что разрешится future; он аналогичен <code>Item</code> у итератора. Метод <code>poll</code> принимает <code>self</code> в виде <code>Pin&lt;&amp;mut Self&gt;</code>, а также <code>&amp;mut Context</code>, и возвращает <code>Poll&lt;Self::Output&gt;</code>. <code>Context</code> передаёт future ссылку на <code>Waker</code>, через который тот может сообщить рантайму, когда его снова стоит опросить; прикладному коду об этом обычно думать не приходится.</p>
+        <p>Ассоциированный <code>Output</code> задаёт результат future, как <code>Item</code> у итератора. <code>poll</code> принимает <code>self</code> как <code>Pin&lt;&amp;mut Self&gt;</code> и <code>&amp;mut Context</code>, возвращает <code>Poll&lt;Self::Output&gt;</code>. Через <code>Context</code> доступен <code>Waker</code>, сообщающий рантайму о готовности к следующему опросу.</p>
 
         <pre data-lang="rust" data-title="перечисление Poll"><code>pub enum Poll&lt;T&gt; {
     Ready(T),
@@ -1030,7 +1030,7 @@ impl Fetcher for HttpFetcher {
 
         <p>В главе 16 мы уже видели один способ конкурентности — потоки ОС. В этой главе появился второй — futures, задачи и рантайм. Что выбрать? Ответ зависит от задачи, и часто это не «или», а «и»: потоки и async прекрасно дополняют друг друга.</p>
 
-        <p>Потоки ОС — проверенная временем модель, но у неё есть цена. Каждый поток требует заметного объёма памяти под стек и ресурсов ядра, а на некоторых встраиваемых системах операционной системы с потоками просто нет. Асинхронная модель предлагает другой набор компромиссов: конкурентные операции не обязаны иметь собственный поток, а выполняются в <strong>задачах</strong> (tasks), которыми управляет рантайм.</p>
+        <p>Потоку ОС нужны стек и ресурсы ядра; на некоторых встраиваемых системах потоков нет. В асинхронной модели конкурентные операции выполняются в <strong>задачах</strong> (tasks) рантайма, которым не обязательно выделять отдельный поток.</p>
 
         <div class="callout terms">
           <p class="callout-title"><span class="ico" aria-hidden="true">📚</span> Словарь: задача (task)</p>
@@ -1164,7 +1164,7 @@ fn main() {
 9
 10</code></pre>
 
-        <p>Обратите внимание: <code>thread::sleep</code> здесь находится в отдельном потоке, а не внутри <code>async</code>-блока, поэтому он никого не блокирует. Если же блокирующую операцию нужно выполнить именно из асинхронного кода, рантайм предлагает <code>spawn_blocking</code>: он запускает замыкание на отдельном потоке и возвращает future с его результатом.</p>
+        <p><code>thread::sleep</code> находится в отдельном потоке, не в <code>async</code>-блоке, поэтому не блокирует асинхронные задачи. Для блокирующих операций из async-кода используйте <code>spawn_blocking</code>: запускает замыкание в отдельном потоке и возвращает future результата.</p>
 
         <div class="callout tip">
           <p class="callout-title"><span class="ico" aria-hidden="true">💡</span> Правило: выбирайте по природе работы</p>
