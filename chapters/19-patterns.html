@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 19 <span class="dot"></span> 3-е издание <span class="dot"></span> ~46 мин</div>
+          <div class="chapter-kicker">Глава 19 <span class="dot"></span> 3-е издание <span class="dot"></span> ~9 мин кратко</div>
           <h1>Шаблоны и сопоставление с образцом</h1>
           <p class="lead">Шаблоны (patterns) сопоставляют значение с литералом, именем, вариантом перечисления, структурой или кортежем. Они используются в <code>match</code>, <code>if let</code> и <code>let</code>. Темы главы: опровержимость, синтаксис <code>_</code>, <code>..</code>, <code>ref</code>, match guards и <code>@</code>-привязки.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 46 мин чтения</span>
+            <span class="chip">📖 9 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="gde-shablony" data-keywords="где можно использовать шаблоны patterns match arms if let else if let while let for let параметры функций function parameters замыкания closures деструктуризация destructuring E0308 исчерпывающий exhaustive catch-all">Где можно использовать шаблоны</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Шаблоны используются даже в <code>let x = 5;</code> и цикле <code>for</code>. Рассмотрим допустимые контексты.</p>
 
@@ -302,7 +311,49 @@ Current location: (3, 5)</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Шаблоны разбирают значения в match, if let, while let, for, let и параметрах функций. В match выбирается первая подходящая ветвь, набор ветвей должен быть исчерпывающим.</p>
+            <p>Деструктуризация кортежа и структуры позволяет сразу связать их поля с локальными именами. if let/while let удобны для частичного совпадения.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = Some(5);
+
+    let y = match x {
+        None =&gt; None,
+        Some(i) =&gt; Some(i + 1),
+    };
+
+    println!("{y:?}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let (x, y, z) = (1, 2, 3);
+
+    println!("x = {x}, y = {y}, z = {z}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn print_coordinates(&amp;(x, y): &amp;(i32, i32)) {
+    println!("Current location: ({x}, {y})");
+}
+
+fn main() {
+    let point = (3, 5);
+    print_coordinates(&amp;point);
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>match</code> отличается от <code>if let</code> с точки зрения проверки полноты?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>match</code> обязан быть исчерпывающим: компилятор проверяет, что шаблоны покрывают все возможные значения типа. <code>if let</code> проверяет ровно один шаблон и о непокрытых случаях не предупреждает — поэтому ему обычно добавляют <code>else</code>, если остальные случаи важны.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="operezhimye" data-keywords="опровержимые шаблоны refutable неопровержимые irrefutable E0005 let...else let else unreachable else clause irrefutable_let_patterns match exhaustiveness полнота шаблона">Опровержимые и неопровержимые шаблоны</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Неопровержимый</strong> (irrefutable) шаблон совпадает с любым допустимым значением, <strong>опровержимый</strong> (refutable) — с частью значений. <code>x</code> в <code>let x = 5;</code> неопровержим; <code>Some(x)</code> в <code>if let Some(x) = a_value</code> опровержим: <code>a_value</code> может быть <code>None</code>.</p>
 
@@ -430,7 +481,33 @@ warning: `patterns` (bin "patterns") generated 1 warning
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Неопровержимый шаблон совпадает с любым значением данного типа (например let x = 5). Опровержимый может не совпасть (Some(x) при None). Обычный let и параметры функции требуют неопровержимых шаблонов; if let и while let обрабатывают опровержимые. <code>let ... else</code> позволяет извлечь совпадение, если несовпавшая ветвь прерывает выполнение.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let some_option_value: Option&lt;i32&gt; = None;
+    let Some(x) = some_option_value else {
+        return;
+    };
+
+    println!("{x}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>let Some(x) = some_option_value;</code> не компилируется и как исправить?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>Some(x)</code> — опровержимый шаблон, а <code>let</code> требует неопровержимый, поэтому возникает <code>E0005: refutable pattern in local binding</code>. Варианты исправления: <code>let Some(x) = some_option_value else { return; };</code>, <code>if let Some(x) = some_option_value { ... }</code> или <code>match</code> с ветками для <code>Some</code> и <code>None</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="sintaksis-shablonov" data-keywords="синтаксис шаблонов pattern syntax литералы литералы литералы named variables затенение shadowing or pattern | диапазоны ..= inclusive range деструктуризация structs enums tuples arrays деструктуризация ссылок _ .. ref ref mut match ergonomics match guards @ bindings">Синтаксис шаблонов</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Примеры синтаксиса ниже используют <code>match</code>, но применимы и в <code>let</code>, <code>if let</code>, <code>while let</code>, <code>for</code> и параметрах функций при соблюдении правил опровержимости.</p>
 
@@ -977,6 +1054,71 @@ Found an id in range: 5</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Шаблоны поддерживают литералы, именованные связывания, альтернативы через | и включительные диапазоны ..=. Можно деструктурировать вложенные структуры и enum, игнорировать элементы через <code>_</code> или остальные поля через <code>..</code>.</p>
+            <p>Match guard <code>if условие</code> дополнительно проверяет совпавшее значение, а <code>name @ pattern</code> одновременно проверяет шаблон и связывает значение. Следите за затенением имён и переносом владения при деструктуризации.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 1;
+
+    match x {
+        1 | 2 =&gt; println!("one or two"),
+        3 =&gt; println!("three"),
+        _ =&gt; println!("anything"),
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let p = Point { x: 0, y: 7 };
+
+    let Point { x: a, y: b } = p;
+    assert_eq!(0, a);
+    assert_eq!(7, b);
+
+    let Point { x, y } = Point { x: 3, y: 4 };
+    println!("x = {x}, y = {y}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 4;
+    let y = false;
+
+    match x {
+        4 | 5 | 6 if y =&gt; println!("yes"),
+        _ =&gt; println!("no"),
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>enum Message {
+    Hello { id: i32 },
+}
+
+fn main() {
+    let msg = Message::Hello { id: 5 };
+
+    match msg {
+        Message::Hello { id: id @ 3..=7 } =&gt; {
+            println!("Found an id in range: {id}")
+        }
+        Message::Hello { id: 10..=12 } =&gt; {
+            println!("Found an id in another range")
+        }
+        Message::Hello { id } =&gt; println!("Found some other id: {id}"),
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Что выведет пример с <code>let x = Some(5); let y = 10;</code> и ветками <code>Some(50)</code>, <code>Some(y)</code>, <code>_</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Сначала <code>Matched, y = 5</code>, затем <code>at the end: x = Some(5), y = 10</code>. В ветке <code>Some(y)</code> создаётся новая переменная <code>y</code>, которая затеняет внешнюю <code>y = 10</code> и получает значение <code>5</code>. После выхода из <code>match</code> снова видна внешняя <code>y</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

@@ -18,7 +18,7 @@ from html.parser import HTMLParser
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CHAPTERS_DIR = os.path.join(ROOT, "chapters")
 OUT_FILE = os.path.join(ROOT, "assets", "search-index.js")
-MAX_TEXT = 2600
+MAX_TEXT = 100000  # Достаточно для полного текста любого текущего раздела.
 
 BLOCK_TAGS = {
     "p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6",
@@ -101,7 +101,16 @@ def parse_chapter(path: str):
         else:
             section_title = strip_tags(inner)
 
-        text = html_to_text(segment)
+        # Краткое объяснение идёт первым в поиске; полный разбор также индексируется.
+        # Его можно раскрыть непосредственно из результата поиска.
+        marker = '<div class="section-brief">'
+        if marker in segment:
+            full, brief_fragment = segment.split(marker, 1)
+            brief = html_to_text(brief_fragment)
+            text = (brief + " " + html_to_text(full)).strip()
+        else:
+            brief = ""
+            text = html_to_text(segment)
         if len(text) > MAX_TEXT:
             cut = text[:MAX_TEXT]
             cut = cut[: cut.rfind(" ")] if " " in cut else cut
@@ -116,6 +125,7 @@ def parse_chapter(path: str):
             "sectionTitle": section_title,
             "keywords": keywords,
             "text": text,
+            "brief": brief,
         })
     return entries
 

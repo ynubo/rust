@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 1 <span class="dot"></span> 3-е издание <span class="dot"></span> ~12 мин</div>
+          <div class="chapter-kicker">Глава 1 <span class="dot"></span> 3-е издание <span class="dot"></span> ~4 мин кратко</div>
           <h1>Начало работы</h1>
           <p class="lead">Установим Rust, напишем первую программу и научимся пользоваться Cargo.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 12 мин чтения</span>
+            <span class="chip">📖 4 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -78,6 +83,10 @@
 
         <!-- ============================================================ -->
         <h2 id="ustanovka" data-keywords="установка rustup rustc version PATH линкер linker curl xcode build-essential windows rustup update self uninstall rustup doc документация редактор rust-analyzer офлайн"><span class="h-num">1.1</span> Установка</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Установите Rust через <strong>rustup</strong>: он ставит компилятор, инструменты и управляет их версиями. Для установки нужен интернет.</p>
 
@@ -157,7 +166,29 @@ $ cargo add rand@0.10.1 trpl@0.2.0</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Установите Rust через <code>rustup</code>: он управляет версиями компилятора <code>rustc</code> и сборщика Cargo. На Linux/macOS выполните команду ниже; на Windows скачайте установщик с rust-lang.org/tools/install и установите MSVC Build Tools. Знак $ в примере — приглашение терминала, вводить его не нужно.</p>
+            <p>Если не хватает линкера, установите GCC/Clang (на Arch — пакет base-devel, на Debian/Ubuntu — build-essential, на macOS — xcode-select --install). Проверьте версию. <code>rustup update</code> обновляет инструменты, <code>rustup doc</code> открывает локальную документацию. Для редактора полезен rust-analyzer.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ rustc --version
+rustc 1.96.0 (abcabcabc 2026-01-01)</code></pre>
+            <details class="quiz">
+          <summary>Как одной командой проверить, что Rust установлен?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>rustc --version</code> покажет версию компилятора. Подойдёт и <code>cargo --version</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="hello-world" data-keywords="hello world main.rs fn main println макрос макросы компиляция rustc линкер исполняемый файл точка входа rustfmt"><span class="h-num">1.2</span> Hello, world!</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Традиция при изучении нового языка — заставить программу напечатать «Hello, world!». Не будем её нарушать.</p>
 
@@ -242,7 +273,32 @@ Hello, world!</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Создайте <code>main.rs</code>. <code>fn main()</code> — точка входа; <code>println!</code> — макрос (восклицательный знак отличает его от функции). Инструкции заканчиваются точкой с запятой.</p>
+            <p><code>rustc main.rs</code> создаёт исполняемый файл; на Linux/macOS запускайте <code>./main</code>, на Windows — <code>main.exe</code>. Для проектов удобнее Cargo.</p>
+            <pre data-lang="rust" data-title="main.rs"><code>fn main() {
+    println!("Hello, world!");
+}</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ rustc main.rs
+$ ./main
+Hello, world!</code></pre>
+            <details class="quiz">
+          <summary>Почему у <code>println</code> стоит восклицательный знак?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что <code>println!</code> — макрос. Обычные функции вызываются без <code>!</code>, например <code>another_function()</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="cargo" data-keywords="cargo Cargo.toml cargo new build run check release target debug Cargo.lock edition 2024 крейт crate зависимости зависимости TOML cargo fmt cargo doc"><span class="h-num">1.3</span> Cargo: сборка и запуск</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Cargo — система сборки и менеджер пакетов Rust. Он скачивает библиотеки (<strong>зависимости</strong>) и собирает их вместе с проектом.</p>
 
@@ -357,6 +413,34 @@ $ cargo build</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>cargo new</code> создаёт папку проекта с <code>src/main.rs</code> и манифестом <code>Cargo.toml</code>, где указаны пакет, издание Rust и зависимости.</p>
+            <p><code>cargo build</code> собирает программу в target/debug, <code>cargo run</code> собирает и запускает, <code>cargo check</code> проверяет типы без создания бинарника. <code>cargo build --release</code> собирает оптимизированную версию в target/release.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo new hello_cargo
+$ cd hello_cargo</code></pre>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[package]
+name = "hello_cargo"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.0 secs
+     Running `target/debug/hello_cargo`
+Hello, world!</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo build --release</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>cargo check</code> отличается от <code>cargo build</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>cargo check</code> проверяет, что код компилируется, но не создаёт исполняемый файл, поэтому работает быстрее. <code>cargo build</code> собирает готовый бинарник в <code>target/debug</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

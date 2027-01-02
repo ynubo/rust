@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 10 <span class="dot"></span> 3-е издание <span class="dot"></span> ~34 мин</div>
+          <div class="chapter-kicker">Глава 10 <span class="dot"></span> 3-е издание <span class="dot"></span> ~8 мин кратко</div>
           <h1>Обобщённые типы, трейты и времена жизни</h1>
           <p class="lead"><code>Option&lt;T&gt;</code> и <code>Result&lt;T, E&gt;</code> — обобщённые типы. <strong>Обобщения</strong> (generics) устраняют дублирование кода, <strong>трейты</strong> (traits) задают общее поведение, <strong>времена жизни</strong> (lifetimes) гарантируют действительность ссылок. Проверки проходят при компиляции.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 34 мин чтения</span>
+            <span class="chip">📖 8 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -80,6 +85,10 @@
 
         <!-- ============================================================ -->
         <h2 id="obobshennye-tipy" data-keywords="обобщённые типы generics generic type parameter параметр типа largest T PartialOrd E0369 struct Point Point&lt;T&gt; Point&lt;T, U&gt; E0308 Option Result impl&lt;T&gt; методы mixup мономорфизация monomorphization производительность">Обобщённые типы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Обобщённый тип — это «параметр» не для значения, а для типа. Один раз описали функцию или структуру с буквой <code>T</code>, а использовать её можно с <code>i32</code>, <code>char</code>, <code>String</code> — с чем угодно.</p>
 
@@ -342,7 +351,60 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Параметр типа <code>T</code> позволяет писать одну реализацию для многих типов; у функций параметры записывают после имени, у типов после названия. Ограничения вроде <code>T: PartialOrd</code> нужны, чтобы операции сравнения были допустимы.</p>
+            <p>Структура Point&lt;T&gt; хранит координаты одного типа, Point&lt;T,U&gt; — разных. impl&lt;T&gt; реализует методы для всех подходящих T, а impl Point&lt;f32&gt; — только для конкретного типа. В компиляции Rust специализирует generics под реальные типы.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Point&lt;T&gt; {
+    x: T,
+    y: T,
+}
+
+fn main() {
+    let integer = Point { x: 5, y: 10 };
+    let float = Point { x: 1.0, y: 4.0 };
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Point&lt;T, U&gt; {
+    x: T,
+    y: U,
+}
+
+fn main() {
+    let both_integer = Point { x: 5, y: 10 };
+    let both_float = Point { x: 1.0, y: 4.0 };
+    let integer_and_float = Point { x: 5, y: 4.0 };
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Point&lt;T&gt; {
+    x: T,
+    y: T,
+}
+
+impl&lt;T&gt; Point&lt;T&gt; {
+    fn x(&amp;self) -&gt; &amp;T {
+        &amp;self.x
+    }
+}
+
+fn main() {
+    let p = Point { x: 5, y: 10 };
+    println!("p.x = {}", p.x());
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>fn largest&lt;T&gt;(list: &amp;[T]) -&gt; &amp;T</code> с телом, использующим <code>&gt;</code>, не компилируется?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Не для всякого типа <code>T</code> определена операция сравнения. Компилятор выдаёт <code>E0369</code> и предлагает ограничить <code>T</code> трейтом <code>PartialOrd</code>: <code>fn largest&lt;T: PartialOrd&gt;(...)</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="trejty" data-keywords="трейт trait traits Summary summarize NewsArticle SocialPost impl for реализация трейта когерентность coherence orphan rule правило сироты default реализация по умолчанию impl Trait trait bound баунд where + несколько трейтов возврат impl Trait blanket implementation ToString Display PartialOrd Pair E0117 E0277">Трейты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Трейт</strong> (trait) описывает общее поведение типов, например наличие метода <code>summarize()</code>. Трейты похожи на интерфейсы, но не полностью им эквивалентны.</p>
 
@@ -616,7 +678,65 @@ impl&lt;T: Display + PartialOrd&gt; Pair&lt;T&gt; {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Трейт описывает общее поведение: методы и, при необходимости, реализации по умолчанию. Тип реализует его через <code>impl Trait for Type</code>. Правило принадлежности запрещает реализовать чужой трейт для чужого типа.</p>
+            <p><code>impl Trait</code> в параметрах и <code>T: Trait</code> ограничивают допустимые типы; несколько ограничений пишут через +, сложные — в where. Возвращаемый impl Trait скрывает конкретный тип, но все ветви функции должны возвращать один и тот же тип.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub trait Summary {
+    fn summarize(&amp;self) -&gt; String;
+}
+
+pub struct NewsArticle {
+    pub headline: String,
+    pub location: String,
+    pub author: String,
+    pub content: String,
+}
+
+impl Summary for NewsArticle {
+    fn summarize(&amp;self) -&gt; String {
+        format!("{}, by {} ({})", self.headline, self.author, self.location)
+    }
+}
+
+pub struct SocialPost {
+    pub username: String,
+    pub content: String,
+    pub reply: bool,
+    pub repost: bool,
+}
+
+impl Summary for SocialPost {
+    fn summarize(&amp;self) -&gt; String {
+        format!("{}: {}", self.username, self.content)
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn notify(item: &amp;impl Summary) {
+    println!("Breaking news! {}", item.summarize());
+}</code></pre>
+            <pre data-lang="rust" data-title="эквивалент"><code>fn some_function&lt;T, U&gt;(t: &amp;T, u: &amp;U) -&gt; i32
+where
+    T: Display + Clone,
+    U: Clone + Debug,
+{
+    unimplemented!()
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>impl Summary for NewsArticle {}</code> отличается от <code>impl Summary for SocialPost { fn summarize(...) }</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Пустой блок использует реализацию <code>summarize</code> по умолчанию из трейта. Второй блок переопределяет метод собственной версией.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="vremena-zhizni" data-keywords="времена жизни lifetimes lifetime 'a аннотация времени жизни висячие ссылки dangling references borrow checker E0597 E0106 E0515 longest элизия elision input output lifetime правило 'static Static ImportantExcerpt struct методы времена жизни в структурах ссылки">Времена жизни</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Время жизни</strong> (lifetime) — это область, в которой ссылка действительна. У каждой ссылки в Rust оно есть, но обычно компилятор выводит его сам, как и типы. Явно аннотировать времена жизни приходится, когда связь между несколькими ссылками неоднозначна.</p>
 
@@ -940,6 +1060,36 @@ where
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Lifetime описывает связь времён жизни ссылок, не продлевая жизнь данных. <code>&#x27;a</code> в longest связывает выходную ссылку с обеими входными: результат допустим, пока обе ссылки действительны. У структур со ссылками lifetime указывает их связь с заимствованными данными.</p>
+            <p>Часто компилятор выводит lifetime автоматически: отдельный для каждого входа, перенос единственного входного на выход или lifetime self у метода. <code>&#x27;static</code> у ссылки означает, что данные доступны всю жизнь программы; это не универсальное исправление ошибок заимствования.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str {
+    if x.len() &gt; y.len() { x } else { y }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct ImportantExcerpt&lt;'a&gt; {
+    part: &amp;'a str,
+}
+
+fn main() {
+    let novel = String::from("Call me Ishmael. Some years ago...");
+    let first_sentence = novel.split('.').next().unwrap();
+    let i = ImportantExcerpt {
+        part: first_sentence,
+    };
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let s: &amp;'static str = "I have a static lifetime.";</code></pre>
+            <details class="quiz">
+          <summary>Что не так с <code>fn longest(x: &amp;str, y: &amp;str) -&gt; &amp;str</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Компилятор не знает, с каким из аргументов связано время жизни результата. Нужно явно связать их: <code>fn longest&lt;'a&gt;(x: &amp;'a str, y: &amp;'a str) -&gt; &amp;'a str</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

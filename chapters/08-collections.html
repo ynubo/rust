@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 8 <span class="dot"></span> 3-е издание <span class="dot"></span> ~30 мин</div>
+          <div class="chapter-kicker">Глава 8 <span class="dot"></span> 3-е издание <span class="dot"></span> ~9 мин кратко</div>
           <h1>Коллекции</h1>
           <p class="lead">Для растущих данных Rust предоставляет <strong>вектор</strong> <code>Vec&lt;T&gt;</code>, <strong>строку</strong> <code>String</code> и <strong>хеш-таблицу</strong> <code>HashMap&lt;K, V&gt;</code>. Они хранят данные в куче и могут изменять размер.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 30 мин чтения</span>
+            <span class="chip">📖 9 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -79,6 +84,10 @@
 
         <!-- ============================================================ -->
         <h2 id="vektory" data-keywords="вектор vector Vec vec! push pop индекс index get Option границы panic паника E0502 заимствование перебор for &amp;v &amp;mut v SpreadsheetCell перечисление разные типы коллекции куча heap drop">Векторы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><code>Vec&lt;T&gt;</code> — растущий массив значений одного типа, расположенных <strong>рядом</strong> в памяти. Подходит для коллекций неизвестного заранее размера.</p>
 
@@ -267,7 +276,49 @@
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Vec&lt;T&gt;</code> хранит элементы одного типа в динамическом массиве: <code>vec!</code> создаёт его, push добавляет, len возвращает длину. <code>v[i]</code> паникует при неверном индексе, <code>v.get(i)</code> возвращает Option&lt;&amp;T&gt;.</p>
+            <p>Нельзя менять вектор с активной ссылкой на его элемент, поскольку возможна переразметка памяти. Итерируйте через <code>&amp;v</code> для чтения, <code>&amp;mut v</code> для изменения; разные варианты enum позволяют хранить неоднородные данные в одном Vec.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut v = Vec::new();
+
+    v.push(5);
+    v.push(6);
+    v.push(7);
+    v.push(8);
+}</code></pre>
+            <pre data-lang="rust" data-title="не скомпилируется"><code>fn main() {
+    let mut v = vec![1, 2, 3, 4, 5];
+
+    let first = &amp;v[0];
+
+    v.push(6); // ошибка: v заимствован как изменяемый, пока жива first
+
+    println!("The first element is: {first}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut v = vec![100, 32, 57];
+    for i in &amp;mut v {
+        *i += 50;
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Что напечатает <code>let v = vec![10, 20, 30]; println!("{}", v[1]);</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>20</code>. Индексы начинаются с нуля, поэтому <code>v[1]</code> — второй элемент.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="stroki" data-keywords="строка String &amp;str строковый срез UTF-8 bytes байты char скалярное значение Unicode графема grapheme cluster push_str push + format! to_string String::from индексация E0277 срез строки char boundary chars bytes на границе символа">Строки</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Строки Rust используют UTF-8: индекс байта не равен индексу символа, поэтому прямой индексации нет.</p>
 
@@ -460,7 +511,47 @@ for b in "Зд".bytes() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>String — владеющая изменяемая строка UTF-8, &amp;str — заимствованный срез. <code>String::from</code> создаёт строку, push добавляет char, push_str — &amp;str; <code>format!</code> объединяет данные без переноса аргументов. Оператор + забирает левый String.</p>
+            <p>Индексировать строку по номеру символа нельзя: UTF-8 имеет переменную длину. len возвращает байты; chars() перебирает скалярные значения Unicode, bytes() — байты. Срез по байтам допустим только на границах символов.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut s = String::from("foo");
+    s.push_str("bar");   // s == "foobar"
+    s.push('!');         // s == "foobar!"
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let mut s1 = String::from("foo");
+let s2 = "bar";
+s1.push_str(s2);
+println!("s2 is {s2}"); // s2 всё ещё доступна</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let s1 = String::from("tic");
+let s2 = String::from("tac");
+let s3 = String::from("toe");
+
+let s = format!("{s1}-{s2}-{s3}"); // "tic-tac-toe"</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>for c in "Зд".chars() {
+    println!("{c}"); // З, затем д
+}
+
+for b in "Зд".bytes() {
+    println!("{b}"); // 208, 151, 208, 180
+}</code></pre>
+            <details class="quiz">
+          <summary>Сколько байт занимает строка <code>"Здравствуйте"</code> и почему?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>24 байта. В ней 12 символов, и каждый символ кириллицы в UTF-8 занимает 2 байта.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="hesh-tablicy" data-keywords="HashMap хеш-таблица hash map ключ значение key value insert get Option entry or_insert владение keys values copied unwrap_or SipHash DoS BuildHasher коллекции словарь split_whitespace счётчик слов">Хеш-таблицы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><code>HashMap&lt;K, V&gt;</code> хранит соответствия ключей типа <code>K</code> значениям типа <code>V</code>. В других языках — словарь, ассоциативный массив или объект.</p>
 
@@ -614,6 +705,46 @@ println!("{map:?}"); // {"world": 2, "hello": 1, "wonderful": 1}</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>HashMap&lt;K,V&gt;</code> хранит пары ключ–значение. insert вставляет или заменяет, get возвращает Option&lt;&amp;V&gt;. Порядок обхода не гарантирован, владение ключами и значениями переносится, если они не Copy.</p>
+            <p><code>entry(key).or_insert(default)</code> возвращает изменяемую ссылку на существующее или добавленное значение; удобно для счётчиков.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::collections::HashMap;
+
+fn main() {
+    let mut scores = HashMap::new();
+
+    scores.insert(String::from("Blue"), 10);
+    scores.insert(String::from("Yellow"), 50);
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>let mut scores = HashMap::new();
+scores.insert(String::from("Blue"), 10);
+
+scores.entry(String::from("Yellow")).or_insert(50);
+scores.entry(String::from("Blue")).or_insert(50);
+
+println!("{scores:?}"); // {"Yellow": 50, "Blue": 10}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>let text = "hello world wonderful world";
+
+let mut map = HashMap::new();
+
+for word in text.split_whitespace() {
+    let count = map.entry(word).or_insert(0);
+    *count += 1;
+}
+
+println!("{map:?}"); // {"world": 2, "hello": 1, "wonderful": 1}</code></pre>
+            <details class="quiz">
+          <summary>Что сделает <code>scores.entry(String::from("Blue")).or_insert(50);</code>, если ключ <code>"Blue"</code> уже есть со значением <code>10</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Ничего не изменит: значение <code>50</code> вставляется только при отсутствии ключа. Метод вернёт изменяемую ссылку на значение <code>10</code>, но если ею не пользоваться, таблица останется прежней.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

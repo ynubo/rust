@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 13 <span class="dot"></span> 3-е издание <span class="dot"></span> ~44 мин</div>
+          <div class="chapter-kicker">Глава 13 <span class="dot"></span> 3-е издание <span class="dot"></span> ~9 мин кратко</div>
           <h1>Итераторы и замыкания</h1>
           <p class="lead">Rust позволяет передавать, хранить и возвращать функции как значения. <strong>Замыкания</strong> (closures) захватывают окружение, <strong>итераторы</strong> (iterators) обрабатывают последовательности без ручных индексов. Эти <strong>абстракции нулевой стоимости</strong> (zero-cost abstractions) позволяют писать выразительный код без дополнительных расходов на саму абстракцию.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 44 мин чтения</span>
+            <span class="chip">📖 9 мин краткого чтения</span>
             <span class="chip">Уровень: уверенный новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="zamykaniya" data-keywords="замыкания closures closure анонимная функция захват окружения capture environment вывод типов type inference Fn FnMut FnOnce move thread spawn unwrap_or_else sort_by_key ShirtColor Inventory Rectangle expensive_closure E0308 E0507">Замыкания</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Замыкание</strong> (closure) — анонимная функция, которую можно сохранить, вызвать позже или передать как аргумент. В отличие от <code>fn</code>, замыкание умеет <strong>захватывать окружение</strong>: значения из области определения. Это позволяет настраивать итераторы и сортировку без отдельной функции.</p>
 
@@ -434,7 +443,51 @@ println!("{list:#?}, sorted in {num_sort_operations} operations");</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Замыкание <code>|x| x + 1</code> — функция, которая может захватывать переменные окружения; типы часто выводятся автоматически. <code>FnOnce</code> допускает потребление захваченного значения, FnMut — изменение, Fn — вызов без изменения захвата. Все замыкания реализуют FnOnce, дополнительные трейты зависят от того, как используются захваты.</p>
+            <p><code>move</code> переносит захваты в замыкание (Copy копируются), что полезно при передаче в поток; это само по себе не означает, что замыкание можно вызвать лишь однажды.</p>
+            <pre data-lang="rust" data-title="сравнение синтаксиса"><code>fn  add_one_v1   (x: u32) -&gt; u32 { x + 1 }
+let add_one_v2 = |x: u32| -&gt; u32 { x + 1 };
+let add_one_v3 = |x|             { x + 1 };
+let add_one_v4 = |x|               x + 1  ;</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut list = vec![1, 2, 3];
+    println!("Before defining closure: {list:?}");
+
+    // Захватывает изменяемую ссылку на list
+    let mut borrows_mutably = || list.push(7);
+
+    borrows_mutably();
+    println!("After calling closure: {list:?}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::thread;
+
+fn main() {
+    let list = vec![1, 2, 3];
+    println!("Before defining closure: {list:?}");
+
+    // move переносит list внутрь замыкания, в новый поток
+    thread::spawn(move || println!("From thread: {list:?}"))
+        .join()
+        .unwrap();
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем замыкание принципиально отличается от функции <code>fn</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Замыкание может захватывать значения из области, где оно определено (по ссылке, изменяемой ссылке или по владению), и храниться в переменной. Обычная функция <code>fn</code> окружение не захватывает и получает всё только через аргументы.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="iteratory" data-keywords="итераторы iterators iterator трейт Iterator next Item IntoIterator iter iter_mut into_iter ленивость lazy адаптеры adapters map filter enumerate zip take skip chain потребители consumers collect sum fold count for цикл Counter impl Iterator for Counter next Shoe shoes_in_size">Итераторы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Итератор</strong> (iterator) — это объект, который по очереди выдаёт элементы последовательности и сам знает, когда они закончились. Вместо того чтобы вручную заводить счётчик, сравнивать его с длиной и индексировать вектор, вы описываете, <em>что</em> нужно сделать с каждым элементом, а логику перебора берёт на себя итератор.</p>
 
@@ -753,7 +806,55 @@ mod tests {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Iterator имеет ассоциированный тип Item и метод next(), возвращающий Option&lt;Item&gt;. iter() заимствует элементы, iter_mut() заимствует изменяемо, into_iter() обычно передаёт владение.</p>
+            <p>Адаптеры map/filter ленивы: работа начинается при потреблении итератора, например collect, sum или for. collect собирает значения в выбранный тип коллекции, часто требуя аннотацию.</p>
+            <pre data-lang="rust" data-title="std::iter::Iterator, упрощённо"><code>pub trait Iterator {
+    type Item;
+
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+
+    // методы с реализацией по умолчанию опущены
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let v1: Vec&lt;i32&gt; = vec![1, 2, 3];
+
+    // _ означает «выведи тип элемента сам»; collect вернёт Vec&lt;i32&gt;
+    let v2: Vec&lt;_&gt; = v1.iter().map(|x| x + 1).collect();
+
+    assert_eq!(v2, vec![2, 3, 4]);
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let v = vec![1, 2, 3, 4, 5];
+
+    // fold(начало, |аккумулятор, элемент| ...)
+    let sum: i32 = v.iter().fold(0, |acc, x| acc + x);
+
+    // filter получает &amp;&amp;i32, поэтому паттерн |&amp;&amp;x| разворачивает ссылки
+    let even = v.iter().filter(|&amp;&amp;x| x % 2 == 0).count();
+
+    let total: i32 = v.iter().sum();
+
+    println!("sum = {sum}, even = {even}, total = {total}");
+    // sum = 15, even = 2, total = 15
+}</code></pre>
+            <details class="quiz">
+          <summary>Что нужно реализовать, чтобы ваш тип стал итератором?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Трейт <code>Iterator</code>: указать ассоциированный тип <code>type Item = ...;</code> и реализовать единственный обязательный метод <code>fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;</code>. Все остальные методы (<code>map</code>, <code>filter</code>, <code>sum</code> и т. д.) уже имеют реализации по умолчанию через <code>next</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="uluchshenie-proekta" data-keywords="улучшение проекта minigrep поиск search Config build env::args Iterator Item String collect filter lines search_case_insensitive to_lowercase тесты impl Iterator ленивый поиск for цикл">Улучшаем проект</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Теперь применим полученные знания к проекту <code>minigrep</code> из главы 12. Тогда мы обещали избавиться от лишних <code>clone</code> и упростить код — пришло время. Итераторы улучшат два места: <code>Config::build</code> и функцию <code>search</code>.</p>
 
@@ -964,7 +1065,61 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out</code
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Config::build может принимать итератор аргументов, вызывать next и переносить строки без clone. Поиск превращается в цепочку <code>contents.lines().filter(...).collect()</code>, сохраняя исходные строки в результате.</p>
+            <p>Проверяйте те же тесты после рефакторинга: изменяется реализация, а не результат программы.</p>
+            <pre data-lang="rust" data-title="src/main.rs — как было"><code>impl Config {
+    fn build(args: &amp;[String]) -&gt; Result&lt;Config, &amp;'static str&gt; {
+        if args.len() &lt; 3 {
+            return Err("not enough arguments");
+        }
+
+        // Приходилось копировать строки: args лишь одолжен
+        let query = args[1].clone();
+        let file_path = args[2].clone();
+
+        let ignore_case = env::var("IGNORE_CASE").is_ok();
+
+        Ok(Config {
+            query,
+            file_path,
+            ignore_case,
+        })
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn search&lt;'a&gt;(query: &amp;str, contents: &amp;'a str) -&gt; Vec&lt;&amp;'a str&gt; {
+    contents
+        .lines()
+        .filter(|line| line.contains(query))
+        .collect()
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn search_case_insensitive&lt;'a&gt;(
+    query: &amp;str,
+    contents: &amp;'a str,
+) -&gt; Vec&lt;&amp;'a str&gt; {
+    let query = query.to_lowercase();
+    contents
+        .lines()
+        .filter(|line| line.to_lowercase().contains(&amp;query))
+        .collect()
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>Config::build</code> теперь может обойтись без <code>clone</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что она принимает итератор по <code>String</code> по значению (<code>impl Iterator&lt;Item = String&gt;</code>), а не срез <code>&amp;[String]</code>. <code>next()</code> возвращает владеемые <code>String</code>, и их можно переместить прямо в поля <code>Config</code> — без заимствования и копирования.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="proizvoditelnost" data-keywords="производительность performance цикл for итератор iterator бенчмарк benchmark zero-cost abstractions нулевая стоимость абстракций LLVM оптимизация loop unrolling bounds checking мономорфизация Скотт Холмс Sherlock Holmes">Производительность</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Интуиция подсказывает: низкоуровневый цикл <code>for</code> должен работать быстрее «навороченного» итератора с замыканиями. В Rust это не так. Чтобы убедиться, сравним две версии <code>search</code> — с явным циклом и с итераторами — на реальном объёме текста.</p>
 
@@ -1019,6 +1174,20 @@ test bench_search_iter ... bench:  19,234,900 ns/iter (+/- 657,200)</code></pre>
         </div>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Rust оптимизирует многие итераторные цепочки до машинного кода, сопоставимого с обычным циклом. Выбирайте более понятный вариант и замеряйте производительность в оптимизированной сборке. Итераторы не требуют лишних промежуточных коллекций, пока вы явно их не создаёте.</p>
+            <details class="quiz">
+          <summary>Почему версия <code>search</code> на итераторах не уступает версии с циклом <code>for</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Цепочка адаптеров и замыканий на этапе компиляции превращается в конкретный низкоуровневый код (мономорфизация и встраивание), который LLVM оптимизирует так же, как ручной цикл: убирает проверки границ, разворачивает цикл и т. п. Абстракция не оставляет накладных расходов в рантайме — это zero-cost abstraction.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

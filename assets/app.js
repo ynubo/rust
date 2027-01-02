@@ -497,7 +497,7 @@
     body.insertBefore(track, body.firstChild);
     var bar = $(".progress-bar", track);
 
-    var links = $all('.toc-sections a[data-section]');
+    var links = $all('.toc-group.is-current .toc-sections a[data-section]');
     var headings = links.map(function (a) {
       return document.getElementById(a.getAttribute("data-section"));
     });
@@ -524,6 +524,9 @@
     }
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
+    $all(".section-detail, .section-brief .quiz, .section-full .quiz").forEach(function (details) {
+      details.addEventListener("toggle", onScroll);
+    });
     update();
   }
 
@@ -839,8 +842,13 @@
         if (!all) return;
         // если вся фраза встречается в тексте — бонус
         if (tokens.length > 1 && text.indexOf(tokens.join(" ")) !== -1) score += 10;
+        var brief = normalize(entry.brief || "");
+        var detailed = !!entry.brief && !tokens.every(function (t) {
+          return (title + " " + chapterTitle + " " + brief).indexOf(t) !== -1;
+        });
+        var href = root + entry.page + (detailed ? "?detail=" + encodeURIComponent(entry.section) : "") + "#" + entry.section;
         out.push({ score: score, path: "Глава " + entry.chapterNum + " · " + entry.chapterTitle,
-          title: entry.sectionTitle, snippet: makeSnippet(entry.text, tokens), href: root + entry.page + "#" + entry.section, scoreN: score });
+          title: entry.sectionTitle, snippet: makeSnippet(entry.text, tokens), href: href, scoreN: score });
       });
       out.sort(function (a, b) { return b.scoreN - a.scoreN; });
       out = out.slice(0, 14);
@@ -893,6 +901,52 @@
   /* ----------------------------------------------------------------------
      Мелочи
      ---------------------------------------------------------------------- */
+  function initCompactReading() {
+    var details = $all(".section-detail");
+    var button = $("#toggle-details");
+    if (!details.length) return;
+    if (button) {
+      function syncButton() {
+        var all = details.every(function (d) { return d.open; });
+        button.textContent = all ? "Свернуть всю главу" : "Развернуть всю главу";
+        button.setAttribute("aria-expanded", all ? "true" : "false");
+      }
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        var open = !details.every(function (d) { return d.open; });
+        details.forEach(function (d) { d.open = open; });
+        syncButton();
+      });
+      details.forEach(function (d) { d.addEventListener("toggle", syncButton); });
+      syncButton();
+    }
+
+    function revealTarget() {
+      var id;
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+      var target = id && document.getElementById(id);
+      if (!target) return;
+      var opened = revealAncestors(target);
+      // The search can point to a match in the full explanation.
+      if (new URLSearchParams(location.search).get("detail") === id) {
+        var section = target.nextElementSibling;
+        var full = section && $(".section-detail", section);
+        if (full && !full.open) { full.open = true; opened = true; }
+      }
+      if (opened) requestAnimationFrame(function () { target.scrollIntoView({ block: "start" }); });
+    }
+    window.addEventListener("hashchange", revealTarget);
+    revealTarget();
+  }
+
+  function revealAncestors(el) {
+    var opened = false;
+    for (var node = el.parentElement; node; node = node.parentElement) {
+      if (node.tagName === "DETAILS" && !node.open) { node.open = true; opened = true; }
+    }
+    return opened;
+  }
+
   function initMisc() {
     // внешние ссылки в тексте — в новой вкладке
     $all(".prose a[href^='http'], .home a[href^='http']").forEach(function (a) {
@@ -908,6 +962,7 @@
         var el = id && document.getElementById(id);
         if (el) {
           e.preventDefault();
+          revealAncestors(el);
           el.scrollIntoView({ behavior: "smooth", block: "start" });
           if (history.replaceState) history.replaceState(null, "", "#" + id);
         }
@@ -929,6 +984,7 @@
     renderChapterNav();
     renderHome();
     initSearch();
+    initCompactReading();
     initMisc();
     // При возврате на страницу из кэша браузера (кнопка «Назад») и при
     // изменении отметок в другой вкладке обновляем статусы без перезагрузки.

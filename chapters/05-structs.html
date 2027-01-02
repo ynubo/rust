@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 5 <span class="dot"></span> 3-е издание <span class="dot"></span> ~20 мин</div>
+          <div class="chapter-kicker">Глава 5 <span class="dot"></span> 3-е издание <span class="dot"></span> ~6 мин кратко</div>
           <h1>Структуры</h1>
           <p class="lead">Структура (struct) создаёт собственный тип из связанных именованных значений — полей.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 20 мин чтения</span>
+            <span class="chip">📖 6 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -79,6 +84,10 @@
 
         <!-- ============================================================ -->
         <h2 id="opredelenie-struktur" data-keywords="структуры struct определение структуры поля field экземпляр instance точка field init shorthand сокращённая инициализация struct update syntax обновление кортежная структура tuple struct unit-like структура без полей методы инициализация struct User String lifetimes E0106">Определение структур</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Структуры, как кортежи, объединяют значения разных типов. У структуры каждое значение имеет <strong>имя</strong> — <strong>поле</strong> (field). В отличие от кортежа, важны имена полей, а не их порядок.</p>
 
@@ -244,7 +253,53 @@ help: consider introducing a named lifetime parameter
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Структура объединяет именованные поля разных типов. Значение создаётся указанием всех полей, а обращение — через точку. Изменяемость задаётся всему экземпляру.</p>
+            <p>Если имя переменной совпадает с полем, используйте сокращённую запись. <code>..user1</code> заполняет остальные поля и может перенести владение. Кортежные структуры имеют позиционные поля; unit-структуры не имеют полей.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct User {
+    active: bool,
+    username: String,
+    email: String,
+    sign_in_count: u64,
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn build_user(email: String, username: String) -&gt; User {
+    User {
+        active: true,
+        username,   // то же самое, что username: username
+        email,      // то же самое, что email: email
+        sign_in_count: 1,
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="фрагмент"><code>let user2 = User {
+    active: user1.active,
+    username: user1.username, // внимание: String перемещается!
+    email: String::from("another@example.com"),
+    sign_in_count: user1.sign_in_count,
+};</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Color(i32, i32, i32);
+struct Point(i32, i32, i32);
+
+fn main() {
+    let black = Color(0, 0, 0);
+    let origin = Point(0, 0, 0);
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>let user2 = User { email: ..., ..user1 };</code> может сделать <code>user1</code> недействительной?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что <code>..user1</code> перемещает оставшиеся поля. Если среди них есть поле типа <code>String</code> (например, <code>username</code>), оно переезжает в <code>user2</code>, а <code>user1</code> целиком использовать уже нельзя. Поля с <code>Copy</code> и явно переопределённые поля при этом не перемещаются.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="primer-struktur" data-keywords="пример структуры прямоугольник rectangle area площадь кортеж tuple derive Debug Display E0277 {:?} {:#?} dbg! макрос отладка struct Rectangle заимствование &amp;Rectangle">Пример со структурами</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Чтобы почувствовать, когда структуры действительно нужны, напишем программу, которая считает площадь прямоугольника. Начнём с отдельных переменных и будем улучшать код шаг за шагом.</p>
 
@@ -409,7 +464,59 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Вместо отдельных ширины и высоты передайте <code>&amp;Rectangle</code> — это связывает данные и не переносит владение. <code>#[derive(Debug)]</code> позволяет отладочную печать через <code>{:?}</code> или <code>{:#?}</code>; <code>dbg!</code> печатает значение и место вызова, возвращая его.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+fn main() {
+    let rect1 = Rectangle {
+        width: 30,
+        height: 50,
+    };
+
+    println!(
+        "The area of the rectangle is {} square pixels.",
+        area(&amp;rect1)
+    );
+}
+
+fn area(rectangle: &amp;Rectangle) -&gt; u32 {
+    rectangle.width * rectangle.height
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+fn main() {
+    let rect1 = Rectangle {
+        width: 30,
+        height: 50,
+    };
+
+    println!("rect1 is {rect1:?}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>fn area(rect: Rectangle)</code> хуже, чем <code>fn area(rect: &amp;Rectangle)</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>При передаче по значению <code>main</code> теряет владение <code>rect1</code> и больше не может его использовать. Ссылка <code>&amp;Rectangle</code> даёт функции доступ только для чтения и сохраняет владельца прежним.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="metody" data-keywords="методы impl &amp;self &amp;mut self self ассоциированные функции associated functions Self Rectangle::square автоматическая ссылка dereference -> оператор геттер getter can_hold несколько impl блоков методы структуры">Методы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Методы — это функции, привязанные к типу. Они объявляются внутри блока <code>impl</code> (implementation) и первым параметром получают <code>self</code> — тот экземпляр, на котором метод вызван. Превратим функцию <code>area</code> в метод <code>area</code> у <code>Rectangle</code>:</p>
 
@@ -589,6 +696,56 @@ impl Rectangle {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>impl Rectangle</code> содержит методы и ассоциированные функции. Метод с <code>&amp;self</code> читает экземпляр, с <code>&amp;mut self</code> меняет, с <code>self</code> забирает владение. При вызове через точку Rust автоматически подбирает ссылку.</p>
+            <p>Ассоциированная функция без self вызывается через <code>Rectangle::square(...)</code>; удобно использовать её как конструктор. Один тип может иметь несколько блоков impl.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>#[derive(Debug)]
+struct Rectangle {
+    width: u32,
+    height: u32,
+}
+
+impl Rectangle {
+    fn area(&amp;self) -&gt; u32 {
+        self.width * self.height
+    }
+}
+
+fn main() {
+    let rect1 = Rectangle {
+        width: 30,
+        height: 50,
+    };
+
+    println!(
+        "The area of the rectangle is {} square pixels.",
+        rect1.area()
+    );
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>impl Rectangle {
+    fn square(size: u32) -&gt; Self {
+        Self {
+            width: size,
+            height: size,
+        }
+    }
+}
+
+fn main() {
+    let sq = Rectangle::square(3);
+}</code></pre>
+            <details class="quiz">
+          <summary>Как вызвать метод <code>area</code> у <code>Rectangle</code> и чем этот вызов отличается от функции <code>area(&amp;rect1)</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Метод вызывается так: <code>rect1.area()</code>. Он объявлен внутри <code>impl Rectangle</code> и первым параметром принимает <code>&amp;self</code>, поэтому Rust сам передаёт ссылку на <code>rect1</code> — писать <code>&amp;</code> в вызове не нужно.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

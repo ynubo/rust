@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 3 <span class="dot"></span> 3-е издание <span class="dot"></span> ~30 мин</div>
+          <div class="chapter-kicker">Глава 3 <span class="dot"></span> 3-е издание <span class="dot"></span> ~7 мин кратко</div>
           <h1>Основные концепции</h1>
           <p class="lead">Переменные, типы данных, функции, комментарии, условия и циклы: основы Rust и его отличия от других языков.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 30 мин чтения</span>
+            <span class="chip">📖 7 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -84,6 +89,10 @@
 
         <!-- ============================================================ -->
         <h2 id="peremennye" data-keywords="переменные let mut изменяемость immutable const константа shadowing затенение инициализация типы"><span class="h-num">3.1</span> Переменные и изменяемость</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>По умолчанию переменные в Rust <strong>неизменяемые</strong>. Компилятор не позволяет присвоить им новое значение. Для изменений используйте <code>mut</code>.</p>
 
@@ -209,7 +218,45 @@ The value of x is: 6</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>let</code> создаёт неизменяемую переменную, <code>let mut</code> разрешает присваивание; тип при этом не меняется. <code>const</code> требует явного типа и вычисляется при компиляции.</p>
+            <p>Повторный <code>let</code> затеняет прежнее имя и может менять тип; во вложенной области видимости старое значение восстанавливается после выхода из неё.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut x = 5;
+    println!("The value of x is: {x}");
+    x = 6;
+    println!("The value of x is: {x}");
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>const THREE_HOURS_IN_SECONDS: u32 = 60 * 60 * 3;</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 5;
+
+    let x = x + 1;
+
+    {
+        let x = x * 2;
+        println!("The value of x in the inner scope is: {x}");
+    }
+
+    println!("The value of x is: {x}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>const</code> отличается от <code>let</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>const</code> всегда неизменяема, её тип указывается обязательно, а значение известно при компиляции. <code>let</code> создаёт переменную (по умолчанию неизменяемую), её можно затенять и вычислять во время выполнения.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="tipy-dannyh" data-keywords="типы данных i32 u32 i64 f64 bool char кортеж tuple массив array скалярные составные integer overflow переполнение parse usize isize"><span class="h-num">3.2</span> Типы данных</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>У каждого значения в Rust есть <strong>тип</strong>. Rust — статически типизированный язык: типы всех переменных известны уже при компиляции. Чаще всего компилятор выводит тип сам по значению и по тому, как переменная используется. Но иногда возможны несколько вариантов — тогда тип указывают явно:</p>
         <pre data-lang="rust" data-title="пример"><code>let guess: u32 = "42".parse().expect("Not a number!");</code></pre>
@@ -416,7 +463,36 @@ note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</c
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Скалярные типы: целые i8…i128/u8…u128 (i32 по умолчанию), isize/usize для размера указателя, f32/f64 (f64 по умолчанию), bool, char (скалярное значение Unicode). Суффикс или аннотация уточняют тип, оператор / у целых делит с отбрасыванием дробной части.</p>
+            <p>Кортеж объединяет значения разных типов: <code>(i32, f64, bool)</code>, доступ через .0 или деструктуризацию. Массив <code>[T; N]</code> имеет фиксированную длину и элементы одного типа; индекс начинается с нуля, выход за границы приводит к panic. Для изменяемой длины — Vec.</p>
+            <pre data-lang="rust" data-title="пример"><code>let guess: u32 = "42".parse().expect("Not a number!");</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let tup = (500, 6.4, 1);
+
+    let (x, y, z) = tup;
+
+    println!("The value of y is: {y}");
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let a: [i32; 5] = [1, 2, 3, 4, 5];</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let a = [3; 5];</code></pre>
+            <details class="quiz">
+          <summary>Какие типы по умолчанию у целого числа и у дробного числа?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>i32</code> для целых и <code>f64</code> для дробных.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="funkcii" data-keywords="функции fn параметры аргументы return возвращаемое значение statements инструкции выражения выражения блок snake_case стрелка"><span class="h-num">3.3</span> Функции</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Функции в Rust встречаются повсюду. С одной вы уже знакомы — <code>main</code>, точка входа программы. Объявляются функции ключевым словом <code>fn</code>:</p>
         <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
@@ -537,7 +613,42 @@ fn plus_one(x: i32) -&gt; i32 {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>fn</code> объявляет функцию; типы параметров обязательны, возвращаемый тип указывается после <code>-&gt;</code>. Блоки и вызовы функций могут быть выражениями.</p>
+            <p>Последнее выражение без точки с запятой становится возвращаемым значением, а инструкция с <code>;</code> даёт <code>()</code>. Для раннего выхода используйте return.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    another_function(5);
+}
+
+fn another_function(x: i32) {
+    println!("The value of x is: {x}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn five() -&gt; i32 {
+    5
+}
+
+fn main() {
+    let x = five();
+
+    println!("The value of x is: {x}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем инструкция отличается от выражения?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Инструкция выполняет действие и не возвращает значения (<code>let y = 6;</code>). Выражение вычисляется в значение (<code>5 + 6</code>, вызов функции, блок в фигурных скобках).</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="kommentarii" data-keywords="комментарии comments // документация doc комментарий пояснение"><span class="h-num">3.4</span> Комментарии</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Хороший код стараются писать так, чтобы он был понятен без пояснений. Но иногда без комментария не обойтись: компилятор их игнорирует, а людям они помогают разобраться.</p>
         <p>Однострочный комментарий начинается с двух косых черт <code>//</code> и продолжается до конца строки:</p>
@@ -558,7 +669,22 @@ fn plus_one(x: i32) -&gt; i32 {
         </div>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>//</code> начинает комментарий до конца строки. Поясняйте причину решения, а не пересказывайте сам код. Документирующие комментарии <code>///</code> разбираются в главе Cargo.</p>
+            <pre data-lang="rust" data-title="пример"><code>fn main() {
+    // Сегодня мне везёт
+    let lucky_number = 7;
+}</code></pre>
+          </div>
+        </div>
+
         <h2 id="upravlenie" data-keywords="if else else if условия bool match циклы loop while for break continue range диапазон rev метки циклов labels ctrl-C"><span class="h-num">3.5</span> Условия и циклы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Условия позволяют выполнять код только при определённом условии, а циклы — повторять его. В Rust есть <code>if</code> и три вида циклов: <code>loop</code>, <code>while</code> и <code>for</code>.</p>
 
@@ -730,6 +856,53 @@ fn plus_one(x: i32) -&gt; i32 {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Условие <code>if</code> должно быть bool; обе ветви if-выражения должны иметь совместимый тип. <code>loop</code> повторяется до break, который может вернуть значение; метки позволяют указать, какой вложенный цикл завершить.</p>
+            <p><code>while</code> работает, пока условие истинно; <code>for x in collection</code> перебирает элементы. Для диапазонов используйте <code>1..5</code> (без 5), <code>1..=5</code> (с 5) и <code>.rev()</code> для обратного обхода.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let condition = true;
+    let number = if condition { 5 } else { 6 };
+
+    println!("The value of number is: {number}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut counter = 0;
+
+    let result = loop {
+        counter += 1;
+
+        if counter == 10 {
+            break counter * 2;
+        }
+    };
+
+    println!("The result is {result}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let a = [10, 20, 30, 40, 50];
+
+    for element in a {
+        println!("the value is: {element}");
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    for number in (1..4).rev() {
+        println!("{number}!");
+    }
+    println!("LIFTOFF!!!");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему для перебора массива <code>for</code> предпочтительнее, чем <code>while</code> с индексом?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>for</code> не требует ручного индекса и условия, поэтому не выйдет за границы массива и не сломается при изменении его длины. К тому же компилятор генерирует более эффективный код без проверки индекса на каждой итерации.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

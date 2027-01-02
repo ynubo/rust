@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 9 <span class="dot"></span> 3-е издание <span class="dot"></span> ~27 мин</div>
+          <div class="chapter-kicker">Глава 9 <span class="dot"></span> 3-е издание <span class="dot"></span> ~7 мин кратко</div>
           <h1>Обработка ошибок</h1>
           <p class="lead">Rust разделяет ошибки на <strong>невосстанавливаемые</strong> (<code>panic!</code>) и <strong>восстанавливаемые</strong> (<code>Result&lt;T, E&gt;</code>). Исключений в привычном смысле нет.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 27 мин чтения</span>
+            <span class="chip">📖 7 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -79,6 +84,10 @@
 
         <!-- ============================================================ -->
         <h2 id="panic" data-keywords="panic! паника unwind abort разворачивание стека RUST_BACKTRACE backtrace стек вызовов выход за границы index out of bounds vec[99] buffer overread Cargo.toml profile.release panic = 'abort' 缓冲 переполнение буфера безопасность памяти">panic!</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Иногда случается то, с чем ничего нельзя сделать: код залез туда, куда не должен, или столкнулся с состоянием, которого не может быть. Для таких случаев есть макрос <code>panic!</code>.</p>
 
@@ -175,7 +184,30 @@ note: Some details are omitted, run with `RUST_BACKTRACE=full` for a verbose bac
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>panic!</code> означает ошибку, после которой выполнение текущего потока не может нормально продолжаться. По умолчанию Rust разматывает стек, освобождая ресурсы; профиль может выбрать abort вместо этого. <code>RUST_BACKTRACE=1 cargo run</code> помогает найти место паники. Выход за границы массива также вызывает panic.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    panic!("crash and burn");
+}</code></pre>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[profile.release]
+panic = 'abort'</code></pre>
+            <details class="quiz">
+          <summary>Что произойдёт, если выполнить <code>let v = vec![1, 2, 3]; v[99];</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Программа запаникует с сообщением <code>index out of bounds: the len is 3 but the index is 99</code>. Rust не читает память за пределами вектора.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="result" data-keywords="Result Ok Err Result&lt;T, E&gt; восстанавливаемые ошибки match File::open io::Error kind ErrorKind NotFound File::create unwrap expect unwrap_or_else ? оператор вопрос propagate проброс ошибки From fs::read_to_string main Result&lt;(), Box&lt;dyn Error&gt;&gt; Option E0277 FromResidual Termination код возврата">Result и оператор ?</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Большинство ошибок не настолько фатальны. Файла нет — его можно создать. Пользователь ввёл ерунду — его можно попросить повторить. Для таких случаев есть перечисление <code>Result</code>:</p>
 
@@ -425,7 +457,56 @@ fn main() -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Result&lt;T,E&gt;</code> содержит Ok(T) или Err(E). Обработайте ошибку через match либо верните её вызывающему коду: оператор <code>?</code> извлекает Ok, а при Err досрочно возвращает преобразованную ошибку. Для Option он аналогично возвращает None.</p>
+            <p>unwrap и expect паникуют при Err, поэтому подходят для тестов/прототипов или доказанных инвариантов. Возвращаемый тип функции должен поддерживать <code>?</code>, например Result или Option. <code>Box&lt;dyn Error&gt;</code> позволяет вернуть разные типы ошибок.</p>
+            <pre data-lang="rust" data-title="определение в стандартной библиотеке"><code>enum Result&lt;T, E&gt; {
+    Ok(T),
+    Err(E),
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::fs::File;
+use std::io::{self, Read};
+
+fn read_username_from_file() -&gt; Result&lt;String, io::Error&gt; {
+    let mut username_file = File::open("hello.txt")?;
+    let mut username = String::new();
+    username_file.read_to_string(&amp;mut username)?;
+    Ok(username)
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::fs;
+use std::io;
+
+fn read_username_from_file() -&gt; Result&lt;String, io::Error&gt; {
+    fs::read_to_string("hello.txt")
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>fn last_char_of_first_line(text: &amp;str) -&gt; Option&lt;char&gt; {
+    text.lines().next()?.chars().last()
+}
+
+fn main() {
+    assert_eq!(
+        last_char_of_first_line("Hello, world\nHow are you today?"),
+        Some('d')
+    );
+    assert_eq!(last_char_of_first_line(""), None);
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>unwrap()</code> отличается от <code>expect("...")</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Оба возвращают значение из <code>Ok</code> и паникуют на <code>Err</code>. Но <code>expect</code> печатает ваше сообщение перед описанием ошибки, а <code>unwrap</code> — стандартное сообщение. С <code>expect</code> проще понять контекст.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="kogda-panic" data-keywords="когда panic когда Result правила обработки ошибок bad state инвариант контракт expect пример прототип тесты IpAddr parse unwrap_or_else валидация пользовательский тип Guess getter приватное поле проверка диапазона 1..100 типы гарантии u32 Option">Когда <code>panic!</code>, а когда <code>Result</code></h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>При панике обычное выполнение прерывается. При <code>Result</code> вызывающий решает, обработать ошибку или вызвать <code>panic!</code>. Поэтому <strong>возврат <code>Result</code> — хороший вариант по умолчанию</strong> для операций, способных завершиться ошибкой.</p>
 
@@ -550,6 +631,38 @@ impl Guess {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Возвращайте Result при ожидаемых сбоях (файл отсутствует, неверный ввод, сетевой сбой); вызывающий код решает, как восстановиться. panic уместен при нарушении инварианта или ошибке программы, когда продолжение некорректно.</p>
+            <p>Проверяйте входные данные на границе API. Тип с закрытыми полями и проверяющим конструктором позволяет гарантировать допустимые значения во всём остальном коде.</p>
+            <pre data-lang="rust" data-title="src/guessing_game.rs"><code>pub struct Guess {
+    value: i32,
+}
+
+impl Guess {
+    pub fn new(value: i32) -&gt; Guess {
+        if value &lt; 1 || value &gt; 100 {
+            panic!("Guess value must be between 1 and 100, got {value}.");
+        }
+
+        Guess { value }
+    }
+
+    pub fn value(&amp;self) -&gt; i32 {
+        self.value
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему в тестах нормально использовать <code>unwrap()</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что провал вызова в тесте должен приводить к провалу теста, а паника — это и есть способ пометить тест как неуспешный. Городить обработку ошибок в тесте обычно незачем.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

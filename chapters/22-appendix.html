@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 22 <span class="dot"></span> 3-е издание <span class="dot"></span> ~40 мин</div>
+          <div class="chapter-kicker">Глава 22 <span class="dot"></span> 3-е издание <span class="dot"></span> ~8 мин кратко</div>
           <h1>Приложения</h1>
           <p class="lead">Справочник по ключевым словам, операторам, производным трейтам, инструментам разработки, изданиям, переводам книги и nightly-сборкам Rust.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 40 мин чтения</span>
+            <span class="chip">📖 8 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -80,6 +85,10 @@
 
         <!-- ============================================================ -->
         <h2 id="klyuchevye-slova" data-keywords="keywords ключевые слова Rust as async await break const continue crate dyn else enum extern false fn for if impl in let loop match mod move mut pub ref return Self self static struct super trait true type union unsafe use where while abstract become box do final gen macro override priv try typeof unsized virtual yield r# raw identifiers сырые идентификаторы идентификаторы">Ключевые слова</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Следующие списки содержат ключевые слова (keywords), которые зарезервированы языком Rust для текущего или будущего использования. Поэтому их нельзя использовать как <em>идентификаторы</em> — имена функций, переменных, параметров, полей структур, модулей, крейтов, констант, макросов, статических значений, атрибутов, типов, трейтов или времён жизни. Исключение — <strong>сырые идентификаторы</strong> (raw identifiers), о которых ниже.</p>
 
@@ -190,7 +199,32 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Ключевые слова зарезервированы языком. fn, let, mut, struct, enum, impl, trait, match, async, await и другие имеют специальный смысл. Зарезервированное слово можно использовать в имени, добавив <code>r#</code> (raw identifier), например r#match. Полный список ключевых слов и исключений — в таблице ниже.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn r#match(needle: &amp;str, haystack: &amp;str) -&gt; bool {
+    haystack.contains(needle)
+}
+
+fn main() {
+    assert!(r#match(&quot;foo&quot;, &quot;foobar&quot;));
+}</code></pre>
+            <details class="quiz">
+          <summary>Можно ли определить функцию с именем <code>match</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Да, но только через сырой идентификатор: <code>fn r#match(...)</code>. Вызывать её тоже нужно как <code>r#match(...)</code>. Без префикса <code>r#</code> компилятор увидит ключевое слово и выдаст ошибку.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="operatory-i-simvoly" data-keywords="operators операторы символы синтаксис перегрузка операторов traits Add Sub Mul Div Rem Neg Not BitAnd BitOr BitXor Shl Shr AddAssign SubAssign MulAssign DivAssign RemAssign BitAndAssign BitOrAssign BitXorAssign ShlAssign ShrAssign PartialEq PartialOrd Deref Index IndexMut диапазоны range оператор вопросы вопросительный знак макросы атрибуты комментарии скобки generics trait bounds пути">Операторы и символы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Этот раздел — глоссарий синтаксиса Rust: операторы и другие символы, которые встречаются сами по себе или в контексте путей, обобщений, ограничений трейтов, макросов, атрибутов, комментариев, кортежей и скобок.</p>
 
@@ -436,7 +470,25 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Основные группы: арифметика + − * / %, сравнение == != &lt; &gt; &lt;= &gt;=, логические <code>&amp;&amp;</code>, <code>||</code>, <code>!</code>, побитовые &amp; ^ и сдвиги &lt;&lt; &gt;&gt;, присваивание = и составные операции. <code>&amp;</code> заимствует, <code>*</code> разыменовывает, <code>?</code> передаёт ошибку, <code>::</code> обозначает путь, <code>.. / ..=</code> — диапазон. Полная таблица операторов и синтаксиса сохранена в подробной части.</p>
+            <details class="quiz">
+          <summary>Какой трейт нужно реализовать, чтобы оператор <code>+</code> работал для вашего типа?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Трейт <code>std::ops::Add</code>. Для <code>+=</code> понадобится <code>AddAssign</code>, для <code>-</code> — <code>Sub</code> и так далее по таблице B-1.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="vyvodimye-trejty" data-keywords="derive derivable traits производные трейты выводимые трейты Debug PartialEq Eq PartialOrd Ord Clone Copy Hash Default derive(...) :? assert_eq! partial_cmp cmp Ordering NaN HashMap BTreeSet to_vec unwrap_or_default Default::default struct update syntax Display">Выводимые трейты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>В разных главах книги уже встречался атрибут <code>derive</code>, который можно применять к определению структуры или перечисления. Он генерирует код, реализующий указанный трейт со стандартным поведением для типа, к которому применён <code>#[derive(...)]</code>. Эти трейты также называют <strong>производными</strong> (derivable traits).</p>
 
@@ -533,7 +585,39 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>#[derive(...)]</code> генерирует стандартные реализации трейтов, если поля их поддерживают. Debug — отладочная печать; Clone — явная копия, Copy — неявная; PartialEq/Eq — равенство, PartialOrd/Ord — порядок, Hash — хеширование, Default — значение по умолчанию.</p>
+            <p>Не все типы могут реализовать все трейты: например, f32 и f64 не Eq/Ord из-за NaN, а тип с Drop не Copy. Display реализуют вручную.</p>
+            <pre data-lang="rust" data-title="src/main.rs — выводим несколько трейтов сразу"><code>#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
+struct Point {
+    x: i32,
+    y: i32,
+}
+
+fn main() {
+    let a = Point { x: 2, y: 3 };
+    let b = Point::default();
+    println!(&quot;{a:?} и {b:?}&quot;);
+    assert_eq!(a, a.clone());
+    assert!(a &gt; b);
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему для типа с полем <code>f64</code> нельзя вывести <code>Eq</code> и <code>Ord</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что <code>f64</code> реализует <code>PartialEq</code> и <code>PartialOrd</code>, но не <code>Eq</code> и <code>Ord</code>: значение <code>NaN</code> не равно самому себе, поэтому полный порядок и рефлексивное равенство для всех значений не выполняются.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="poleznye-instrumenty" data-keywords="rustfmt cargo fmt rustfix cargo fix Clippy cargo clippy lints линтер rust-analyzer LSP IDE автоматическое форматирование исправление предупреждений предупреждения компилятора редактор кода автодополнение">Полезные инструменты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Проект Rust предоставляет несколько инструментов, которые делают разработку удобнее: автоматическое форматирование, быстрое исправление предупреждений, линтер и интеграцию с IDE.</p>
 
@@ -642,7 +726,27 @@ warning: variable does not need to be mutable
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>cargo fmt</code> форматирует код, <code>cargo clippy</code> показывает типичные проблемы и предложения улучшений, <code>cargo fix</code> применяет безопасные автоматические исправления компилятора. После правок запускайте cargo test. Rust-analyzer помогает в редакторе получать подсказки и видеть ошибки заранее.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo fmt</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo clippy</code></pre>
+            <details class="quiz">
+          <summary>Какая команда отформатирует весь проект Cargo по стандартному стилю?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>cargo fmt</code>. Отдельная утилита <code>rustfmt</code> делает то же для отдельных файлов и даёт более тонкий контроль над настройками.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="izdaniya" data-keywords="editions издания Rust 2015 2018 2021 2024 Cargo.toml edition cargo fix --edition Edition Guide совместимость крейты шестинедельный цикл">Издания</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>В главе 1 вы видели, что <code>cargo new</code> добавляет в <code>Cargo.toml</code> немного метаданных об издании (<code>edition</code>). Здесь объясняется, что это значит.</p>
         <p>Язык Rust и компилятор развиваются по шестинедельному циклу: пользователи постоянно получают новые возможности. Другие языки выпускают крупные изменения реже, а Rust — небольшие обновления чаще. Со временем мелкие изменения накапливаются, и между релизами бывает трудно заметить, насколько язык изменился.</p>
@@ -699,7 +803,30 @@ edition = &quot;2024&quot;</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Rust editions (2015, 2018, 2021, 2024) позволяют менять синтаксис без нарушения совместимости между крейтами разных изданий. Издание задают в [package] Cargo.toml. Для миграции используйте cargo fix --edition, затем обновите edition и проверьте сборку и тесты.</p>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[package]
+name = &quot;my_project&quot;
+version = &quot;0.1.0&quot;
+edition = &quot;2024&quot;</code></pre>
+            <pre data-lang="console" data-title="терминал — переход на новое издание"><code>$ cargo fix --edition</code></pre>
+            <details class="quiz">
+          <summary>Какое издание используется, если в <code>Cargo.toml</code> нет ключа <code>edition</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Rust 2015 — для обратной совместимости.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="perevody" data-keywords="translations переводы книги сообщество ресурсы переводы Rust книга другие языки Translations label сообщество">Переводы книги</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Ресурсы на языках, отличных от английского. Большинство переводов ещё в работе — посмотрите <a href="https://github.com/rust-lang/book/issues?q=is%3Aopen+is%3Aissue+label%3ATranslations" target="_blank" rel="noopener">метку Translations</a>, чтобы помочь или сообщить о новом переводе.</p>
 
@@ -745,7 +872,25 @@ edition = &quot;2024&quot;</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Переводы ведёт сообщество, они могут обновляться отдельно от английского оригинала. Список локализаций есть в оригинальной книге и репозитории rust-lang/book. В подробной части оставлены ссылки и способы сообщить об ошибке перевода.</p>
+            <details class="quiz">
+          <summary>Где найти список переводов книги и как предложить новый перевод или помочь существующему?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Список переводов — в этом разделе (Appendix F) и в репозитории книги. Помочь или сообщить о новом переводе можно через метку <em>Translations</em> в GitHub-репозитории rust-lang/book.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="nightly-rust" data-keywords="nightly beta stable rustup toolchain feature flags нестабильные возможности RFC release train каналы релизов ночные сборки как устроен Rust время поддержки EOL rustup override set nightly feature gate нестабильные фичи">Как устроен Rust и nightly</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Это приложение о том, как разрабатывается Rust и как это влияет на вас как разработчика.</p>
 
@@ -853,6 +998,27 @@ $ rustup override set nightly</code></pre>
             <p>RFC — предложение улучшения (Request For Comments), которое может написать любой желающий. Команда рассматривает его и принимает или отклоняет; принятая реализация попадает в основную ветку за feature gate, тестируется на nightly, а затем, после решения команды, feature gate снимают и возможность становится стабильной.</p>
           </div>
         </details>
+
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Stable — обычный канал для проектов; beta тестирует следующий выпуск, nightly содержит свежие изменения и экспериментальные возможности. Стабильные выпуски Rust обычно выходят раз в шесть недель.</p>
+            <p><code>rustup toolchain install nightly</code> устанавливает nightly рядом со stable; <code>cargo +nightly ...</code> выбирает канал только для команды. Нестабильные функции требуют feature-флагов. Изменения языка обсуждаются через RFC и профильные команды; экспериментальная возможность может измениться или не попасть в stable.</p>
+            <pre data-lang="rust" data-title="src/main.rs — включение нестабильной возможности"><code>#![feature(имя_возможности)]</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ rustup toolchain install nightly</code></pre>
+            <pre data-lang="console" data-title="пример вывода rustup toolchain list"><code>$ rustup toolchain list
+stable-x86_64-pc-windows-msvc (default)
+beta-x86_64-pc-windows-msvc
+nightly-x86_64-pc-windows-msvc</code></pre>
+            <details class="quiz">
+          <summary>Через сколько недель выходит стабильный релиз Rust?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Каждые шесть недель. Ночные сборки выходят каждую ночь, beta ответвляется от основной ветки раз в шесть недель, а ещё через шесть недель из beta получается stable.</p>
+          </div>
+        </details>
+          </div>
+        </div>
 
         <div class="keypoints">
           <h2>Что запомнить</h2>

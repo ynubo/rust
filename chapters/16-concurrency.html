@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 16 <span class="dot"></span> 3-е издание <span class="dot"></span> ~38 мин</div>
+          <div class="chapter-kicker">Глава 16 <span class="dot"></span> 3-е издание <span class="dot"></span> ~9 мин кратко</div>
           <h1>Многопоточность без страха</h1>
           <p class="lead"><strong>Бесстрашная многопоточность</strong> (fearless concurrency): владение и типы предотвращают гонки данных в безопасном Rust, превращая многие ошибки в <strong>ошибки компиляции</strong>. Разберём потоки, каналы, <code>Mutex&lt;T&gt;</code>, <code>Arc&lt;T&gt;</code>, <code>Send</code> и <code>Sync</code>.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 38 мин чтения</span>
+            <span class="chip">📖 9 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="potoki" data-keywords="потоки threads thread::spawn spawn thread::sleep Duration JoinHandle join move замыкание closure E0373 E0382 владение ownership бесстрашная многопоточность fearless concurrency гонка данных race condition дедлок deadlock">Потоки</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Одновременное программирование</strong> (concurrent programming) — независимое выполнение частей программы; <strong>параллельное</strong> (parallel programming) — буквально в один момент на разных ядрах. Здесь «одновременное» охватывает оба.</p>
 
@@ -337,7 +346,55 @@ error: could not compile `threads` (bin "threads") due to 1 previous error</code
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>thread::spawn</code> запускает поток, JoinHandle::join ждёт завершения и возвращает Result. Порядок выполнения потоков не гарантирован, поэтому не рассчитывайте на sleep как на синхронизацию.</p>
+            <p><code>move</code> передаёт захваченные значения в замыкание потока, чтобы они жили достаточно долго. Для временного заимствования из родительского потока подходит thread::scope.</p>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-2"><code>use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let handle = thread::spawn(|| {
+        for i in 1..10 {
+            println!("hi number {i} from the spawned thread!");
+            thread::sleep(Duration::from_millis(1));
+        }
+    });
+
+    for i in 1..5 {
+        println!("hi number {i} from the main thread!");
+        thread::sleep(Duration::from_millis(1));
+    }
+
+    handle.join().unwrap();
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-5"><code>use std::thread;
+
+fn main() {
+    let v = vec![1, 2, 3];
+
+    let handle = thread::spawn(move || {
+        println!("Here's a vector: {v:?}");
+    });
+
+    handle.join().unwrap();
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему в листинге 16-1 порождённый поток напечатал только 5 строк из 9?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Главный поток завершился после своего цикла, а вместе с ним завершаются все порождённые потоки, даже если они не доделали работу. Нужно сохранить <code>JoinHandle</code> и вызвать <code>handle.join()</code>, чтобы главный поток дождался порождённого.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="kanaly" data-keywords="каналы channels mpsc channel tx rx send recv try_recv несколько отправителей multiple producers clone передача владения ownership E0382 итератор for received in rx std::sync::mpsc потокобезопасность">Каналы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Есть два больших подхода к безопасности одновременного кода: разделяемая память и <strong>передача сообщений</strong> (message passing). Второй описывают слоганом из документации Go: «Не общайтесь через разделяемую память; разделяйте память через общение». Потоки или акторы пересылают друг другу сообщения с данными.</p>
 
@@ -559,7 +616,80 @@ Got: you</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>mpsc::channel()</code> создаёт передатчик и получатель. send передаёт значение (и владение) через канал; recv блокируется до сообщения, try_recv возвращается сразу. Получатель также может читать через for.</p>
+            <p>Несколько отправителей создают через clone. Когда все отправители уничтожены, получатель дочитывает очередь и канал закрывается; при уничтожении получателя дальнейшая отправка вернёт ошибку.</p>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-8"><code>use std::sync::mpsc;
+use std::thread;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+
+    thread::spawn(move || {
+        let val = String::from("hi");
+        tx.send(val).unwrap();
+    });
+
+    let received = rx.recv().unwrap();
+    println!("Got: {received}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-11"><code>use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
+
+fn main() {
+    let (tx, rx) = mpsc::channel();
+
+    let tx1 = tx.clone();
+    thread::spawn(move || {
+        let vals = vec![
+            String::from("hi"),
+            String::from("from"),
+            String::from("the"),
+            String::from("thread"),
+        ];
+
+        for val in vals {
+            tx1.send(val).unwrap();
+            thread::sleep(Duration::from_secs(1));
+        }
+    });
+
+    thread::spawn(move || {
+        let vals = vec![
+            String::from("more"),
+            String::from("messages"),
+            String::from("for"),
+            String::from("you"),
+        ];
+
+        for val in vals {
+            tx.send(val).unwrap();
+            thread::sleep(Duration::from_secs(1));
+        }
+    });
+
+    for received in rx {
+        println!("Got: {received}");
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Что означает <code>mpsc</code> и как из одного получателя сделать двух отправителей?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><em>Multiple producer, single consumer</em> — много производителей, один потребитель. Нужно вызвать <code>tx.clone()</code> и отдать каждый клон своему потоку (оригинал тоже можно использовать). Получатель <code>rx</code> остаётся один.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="obshee-sostoyanie" data-keywords="общее состояние shared state Mutex lock MutexGuard Arc атомарный счётчик atomic Rc&lt;RefCell&lt;T&gt;&gt; Arc&lt;Mutex&lt;T&gt;&gt; E0382 E0277 Send deadlock дедлок взаимная блокировка разделяемая память">Общее состояние</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Передача сообщений — не единственный способ. Потоки могут работать с одной и той же областью памяти. Если канал похож на единственное владение (отправил значение — потерял к нему доступ), то разделяемая память похожа на <strong>множественное владение</strong>: несколько потоков обращаются к одному месту одновременно. Как и с <code>Rc&lt;T&gt;</code> в главе 15, этим владельцам нужно управление, и здесь снова помогают типы и владение.</p>
 
@@ -807,7 +937,61 @@ Result: 10</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Mutex&lt;T&gt;</code> даёт одному потоку доступ к T через lock(), возвращающий RAII-защиту. При уничтожении защиты блокировка освобождается. Если поток запаниковал, удерживая блокировку, возможен PoisonError.</p>
+            <p><code>Arc&lt;Mutex&lt;T&gt;&gt;</code> сочетает атомарный счётчик владельцев с синхронизацией изменений. Не держите блокировки долго и соблюдайте одинаковый порядок их захвата, чтобы избежать deadlock.</p>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-12"><code>use std::sync::Mutex;
+
+fn main() {
+    let m = Mutex::new(5);
+
+    {
+        let mut num = m.lock().unwrap();
+        *num = 6;
+    }
+
+    println!("m = {m:?}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 16-15"><code>use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let counter = Arc::clone(&counter);
+        let handle = thread::spawn(move || {
+            let mut num = counter.lock().unwrap();
+
+            *num += 1;
+        });
+        handles.push(handle);
+    }
+
+    for handle in handles {
+        handle.join().unwrap();
+    }
+
+    println!("Result: {}", *counter.lock().unwrap());
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему листинг 16-13 не компилируется и как это связано с владением?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>counter</code> перемещается в замыкание (из-за <code>move</code>) на первой же итерации цикла, поэтому на следующей итерации и в финальном <code>println!</code> он уже недоступен — ошибка <code>E0382</code>. Нужно множественное владение: <code>Arc&lt;Mutex&lt;i32&gt;&gt;</code> и <code>Arc::clone</code> перед каждым потоком.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="send-i-sync" data-keywords="Send Sync маркерные трейты marker traits потокобезопасность Rc Arc RefCell Mutex Cell raw pointers сырые указатели unsafe impl std::marker автовывод трейтов">Send и Sync</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Примитивы многопоточности находятся в стандартной библиотеке; можно создавать и свои. В языке встроены маркерные трейты <code>Send</code> и <code>Sync</code> из <code>std::marker</code>.</p>
 
@@ -883,6 +1067,20 @@ Result: 10</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Send означает, что владение значением можно безопасно передать другому потоку. Sync означает, что общую ссылку &amp;T можно безопасно отправить в другой поток. Компилятор обычно выводит эти трейты по составу типа. Rc не Send/Sync, RefCell не Sync; Arc и синхронизирующие примитивы подходят при соответствующих ограничениях T. Ручная реализация этих трейтов unsafe и требует доказательства безопасности.</p>
+            <details class="quiz">
+          <summary>Что означают <code>Send</code> и <code>Sync</code>? Сформулируйте через <code>&amp;T</code>.</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>Send</code> — владение значением типа можно передать в другой поток. <code>Sync</code> — тип безопасно разделять между потоками по ссылке: <code>T: Sync</code> тогда и только тогда, когда <code>&amp;T: Send</code>. Оба трейта маркерные, без методов.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

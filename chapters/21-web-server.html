@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 21 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
+          <div class="chapter-kicker">Глава 21 <span class="dot"></span> 3-е издание <span class="dot"></span> ~7 мин кратко</div>
           <h1>Финальный проект: многопоточный веб-сервер</h1>
           <p class="lead">Создадим веб-сервер на Rust без фреймворков: сначала последовательный ответ «Hello!», затем пул потоков и корректное завершение с ожиданием начатых запросов.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 58 мин чтения</span>
+            <span class="chip">📖 7 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -81,6 +86,10 @@
 
         <!-- ============================================================ -->
         <h2 id="odnopotochnyy-server" data-keywords="однопоточный сервер TCP HTTP TcpListener TcpStream bind incoming BufReader lines запрос request GET URI заголовки headers CRLF ответ response 200 OK Content-Length fs::read_to_string hello.html 404 NOT FOUND refactoring рефакторинг">Однопоточный сервер</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Долгое путешествие по книге подходит к концу, и в качестве финального проекта мы соберём веб-сервер, который в браузере говорит «Hello!». Заодно повторим концепции из последних глав и вспомним более ранние уроки. Вот наш план:</p>
         <ol>
@@ -531,7 +540,79 @@ fn handle_connection(mut stream: TcpStream) {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Сервер слушает TCP через TcpListener::bind, читает запрос из TcpStream (BufReader), проверяет первую строку HTTP и формирует ответ с кодом состояния, заголовками, пустой строкой и телом.</p>
+            <p>Запрос GET / получает 200 OK, неизвестный путь — 404 Not Found. Указывайте Content-Length в байтах; write_all передаёт ответ целиком. Однопоточный сервер обслуживает соединения последовательно, поэтому медленный запрос задерживает остальные.</p>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 21-1"><code>use std::net::TcpListener;
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        println!("Connection established!");
+    }
+}</code></pre>
+            <pre data-lang="text" data-title="формат HTTP-запроса"><code>Method Request-URI HTTP-Version CRLF
+headers CRLF
+message-body</code></pre>
+            <pre data-lang="text" data-title="формат HTTP-ответа"><code>HTTP-Version Status-Code Reason-Phrase CRLF
+headers CRLF
+message-body</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs — листинг 21-9"><code>use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        handle_connection(stream);
+    }
+}
+// --snip--
+
+fn handle_connection(mut stream: TcpStream) {
+    // --snip--
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = if request_line == "GET / HTTP/1.1" {
+        ("HTTP/1.1 200 OK", "hello.html")
+    } else {
+        ("HTTP/1.1 404 NOT FOUND", "404.html")
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
+}</code></pre>
+            <details class="quiz">
+          <summary>Что делает <code>TcpListener::incoming()</code> и почему при подключении браузера можно увидеть несколько сообщений?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он возвращает итератор попыток входящих TCP-соединений; каждое успешное соединение даёт <code>TcpStream</code>. Браузер может запросить не только страницу, но и <code>favicon.ico</code>, повторять попытки при закрытом соединении или заранее открывать несколько соединений. Поэтому один визит в браузере нередко приводит к нескольким соединениям и сообщениям <code>Connection established!</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="mnogopotochnyy-server" data-keywords="многопоточный сервер многопоточность thread pool пул потоков ThreadPool Worker worker канал channel mpsc Sender Receiver Job Arc Mutex lock MutexGuard join handle spawn E0433 E0599 E0382 compile error cargo check while let slow request /sleep">Многопоточный сервер</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Сейчас сервер обрабатывает каждый запрос по очереди: он не начнёт обрабатывать второе соединение, пока не закончит первое. Чем больше запросов приходит, тем менее оптимальным становится такое последовательное выполнение. Если сервер получает запрос, который обрабатывается долго, последующие запросы ждут его завершения, даже если они могли бы обработаться быстро. Это нужно исправить, но сначала посмотрим на проблему в действии.</p>
 
@@ -1556,7 +1637,69 @@ impl Worker {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Ограниченный пул потоков устраняет необходимость создавать поток на каждый запрос. ThreadPool содержит вектор Worker; execute принимает <code>FnOnce() + Send + &#x27;static</code>, упаковывает задачу в Box и отправляет через канал.</p>
+            <p>Каждый Worker в цикле получает очередную задачу из общего Receiver за Arc&lt;Mutex&lt;_&gt;&gt;; Mutex нужно отпускать до выполнения задачи, чтобы другие потоки могли получить работу. Часть сервера, использующая пул, показана ниже; полная библиотека ThreadPool находится в подробном разделе.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use hello::ThreadPool;
+use std::{
+    fs,
+    io::{BufReader, prelude::*},
+    net::{TcpListener, TcpStream},
+    thread,
+    time::Duration,
+};
+
+fn main() {
+    let listener = TcpListener::bind("127.0.0.1:7878").unwrap();
+    let pool = ThreadPool::new(4);
+
+    for stream in listener.incoming() {
+        let stream = stream.unwrap();
+
+        pool.execute(|| {
+            handle_connection(stream);
+        });
+    }
+}
+
+fn handle_connection(mut stream: TcpStream) {
+    let buf_reader = BufReader::new(&amp;stream);
+    let request_line = buf_reader.lines().next().unwrap().unwrap();
+
+    let (status_line, filename) = match &amp;request_line[..] {
+        "GET / HTTP/1.1" => ("HTTP/1.1 200 OK", "hello.html"),
+        "GET /sleep HTTP/1.1" => {
+            thread::sleep(Duration::from_secs(5));
+            ("HTTP/1.1 200 OK", "hello.html")
+        }
+        _ => ("HTTP/1.1 404 NOT FOUND", "404.html"),
+    };
+
+    let contents = fs::read_to_string(filename).unwrap();
+    let length = contents.len();
+
+    let response =
+        format!("{status_line}\r\nContent-Length: {length}\r\n\r\n{contents}");
+
+    stream.write_all(response.as_bytes()).unwrap();
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему сервер с <code>thread::spawn</code> на каждый запрос считается опасным решением?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он не ограничивает число потоков. Если сервер получает очень много запросов, будет создано огромное количество потоков, которые израсходуют память и ресурсы операционной системы и могут полностью остановить обработку запросов. Пул потоков ограничивает число одновременно работающих потоков фиксированным значением.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="korrektnoe-zavershenie" data-keywords="корректное завершение graceful shutdown cleanup очистка Drop join JoinHandle sender Option take drain Vec::drain E0507 ctrl-C take(2) остановка сервера">Корректное завершение</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Код из листинга 21-20 асинхронно отвечает на запросы с помощью пула потоков, как мы и задумывали. Мы получаем предупреждения о полях <code>workers</code>, <code>id</code> и <code>thread</code>, которые напрямую не используются, — это напоминание, что мы пока ничего не очищаем. Когда мы останавливаем главный поток не самым изящным способом, нажатием <code>Ctrl-C</code>, все остальные потоки тоже немедленно останавливаются, даже если находятся в середине обслуживания запроса.</p>
 
@@ -2137,6 +2280,21 @@ impl Worker {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Для корректного завершения сначала прекратите приём новых заданий: уничтожьте Sender, после чего Worker дочитают очередь и получат ошибку recv. Затем в Drop для пула дождитесь всех потоков через JoinHandle::join, извлекая их из вектора. Нельзя ждать потоки, оставив канал открытым.</p>
+            <p>Полный финальный код main.rs и lib.rs доступен ниже в подробном разборе. Проект учебный: для реального веб-сервера нужны проверенный HTTP-фреймворк, ограничения запросов, таймауты и устойчивость к ошибкам.</p>
+            <details class="quiz">
+          <summary>Почему в <code>Drop</code> для <code>ThreadPool</code> сначала уничтожают <code>sender</code>, а уже потом вызывают <code>join</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Если сначала вызвать <code>join</code>, рабочие потоки будут бесконечно ждать новые задания в цикле <code>loop</code>, и <code>join</code> никогда не завершится. Уничтожение <code>sender</code> закрывает канал: <code>recv</code> возвращает ошибку, рабочие потоки выходят из цикла, после чего <code>join</code> благополучно дожидается их завершения. Поле <code>sender</code> хранится как <code>Option</code>, чтобы его можно было забрать через <code>take()</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

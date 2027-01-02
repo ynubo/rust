@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 15 <span class="dot"></span> 3-е издание <span class="dot"></span> ~56 мин</div>
+          <div class="chapter-kicker">Глава 15 <span class="dot"></span> 3-е издание <span class="dot"></span> ~13 мин кратко</div>
           <h1>Умные указатели</h1>
           <p class="lead"><strong>Умные указатели</strong> (smart pointers) расширяют заимствование: <code>Box&lt;T&gt;</code> владеет данными в куче, <code>Rc&lt;T&gt;</code> разделяет владение, <code>RefCell&lt;T&gt;</code> допускает изменение через неизменяемую ссылку. Трейты <code>Deref</code> и <code>Drop</code> позволяют работать с ними и освобождать ресурсы без GC.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 56 мин чтения</span>
+            <span class="chip">📖 13 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="box" data-keywords="умные указатели smart pointers box Box&lt;T&gt; куча heap стек stack владение ownership Deref Drop рекурсивные типы recursive types Cons List Box&lt;List&gt; E0072 индирекция indirection размер типа trait object трейт-объект Box&lt;dyn Error&gt; Box&lt;[T]&gt;">Box&lt;T&gt;</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Указатель</strong> (pointer) — это переменная, которая содержит адрес в памяти, то есть «указывает» на другие данные. Самый обычный указатель в Rust — ссылка <code>&amp;T</code>: она заимствует значение и не имеет накладных расходов. <strong>Умный указатель</strong> устроен как указатель, но вдобавок хранит метаданные и умеет больше: считать владельцев, проверять заимствования в рантайме, освобождать память.</p>
 
@@ -206,7 +215,39 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Box&lt;T&gt;</code> владеет данными в куче и освобождает их при drop; перемещение Box переносит владение без копирования содержимого. Box удобен для рекурсивных типов: указатель имеет известный размер, поэтому рекурсивный enum становится конечного размера.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let b = Box::new(5);
+    println!("b = {b}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>enum List {
+    Cons(i32, Box&lt;List&gt;),
+    Nil,
+}
+
+use crate::List::{Cons, Nil};
+
+fn main() {
+    let list = Cons(1, Box::new(Cons(2, Box::new(Cons(3, Box::new(Nil))))));
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>enum List { Cons(i32, List), Nil }</code> не компилируется и как это исправить?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Компилятор не может вычислить размер рекурсивного типа: <code>Cons</code> содержит <code>List</code>, который снова содержит <code>List</code>, и так без конца. Ошибка — <code>E0072</code>. Исправление — добавить индирекцию: <code>Cons(i32, Box&lt;List&gt;)</code> (или <code>Rc&lt;List&gt;</code>). Размер <code>Box</code> фиксирован, поэтому размер <code>List</code> становится конечным.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="deref" data-keywords="deref разыменование dereference оператор звёздочка MyBox Box DerefMut Target связанный тип deref coercion приведение через Deref &amp;String &amp;str &amp;MyBox&lt;String&gt; E0277 E0614 Rc&lt;T&gt;">Deref</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Трейт <code>Deref</code> позволяет переопределить поведение оператора разыменования <code>*</code>. Если реализовать <code>Deref</code> так, что умный указатель можно использовать как обычную ссылку, один и тот же код будет работать и со ссылками, и с умными указателями. Сначала вспомним, как <code>*</code> работает со ссылками.</p>
 
@@ -416,7 +457,57 @@ fn main() {
         </details>
 
                 <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Deref</code> позволяет использовать умный указатель подобно ссылке: <code>*x</code> обращается к данным через deref. Deref coercion автоматически преобразует, например, &amp;String в &amp;str или &amp;Box&lt;T&gt; в &amp;T при передаче аргумента. DerefMut нужен для изменяемого доступа; общее заимствование нельзя превратить в изменяемое.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 5;
+    let y = Box::new(x);
+
+    assert_eq!(5, x);
+    assert_eq!(5, *y);
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::ops::Deref;
+
+impl&lt;T&gt; Deref for MyBox&lt;T&gt; {
+    type Target = T;
+
+    fn deref(&amp;self) -&gt; &amp;Self::Target {
+        &amp;self.0
+    }
+}
+
+struct MyBox&lt;T&gt;(T);
+
+impl&lt;T&gt; MyBox&lt;T&gt; {
+    fn new(x: T) -&gt; MyBox&lt;T&gt; {
+        MyBox(x)
+    }
+}
+
+fn main() {
+    let x = 5;
+    let y = MyBox::new(x);
+
+    assert_eq!(5, x);
+    assert_eq!(5, *y);
+}</code></pre>
+            <details class="quiz">
+          <summary>Что компилятор подставляет вместо <code>*y</code>, если <code>y</code> имеет тип <code>MyBox&lt;i32&gt;</code> с реализацией <code>Deref</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>*(y.deref())</code>: сначала вызывается <code>deref</code>, возвращающий <code>&amp;i32</code>, затем ссылка разыменовывается обычным оператором <code>*</code>. Подстановка выполняется один раз и не рекурсирует бесконечно.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="drop" data-keywords="drop деструктор destructor CustomSmartPointer LIFO порядок вызова std::mem::drop drop(c) E0040 двойное освобождение double free очистка cleanup ресурсы владение">Drop</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Второй трейт, важный для умных указателей, — <code>Drop</code>. Он позволяет выполнить свой код, когда значение вот-вот выйдет из области видимости. Реализовать <code>Drop</code> можно для любого типа, а код этот обычно освобождает ресурсы: закрывает файлы, разрывает сетевые соединения, освобождает память или снимает блокировку. Когда <code>Box&lt;T&gt;</code> удаляется, срабатывает его <code>Drop</code> и освобождает место в куче.</p>
 
@@ -537,7 +628,52 @@ CustomSmartPointer dropped before the end of main</code></pre>
         </div>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Drop::drop(&amp;mut self)</code> запускается при уничтожении значения; подходит для освобождения ресурсов. Локальные значения обычно уничтожаются в обратном порядке объявления. Вызвать метод drop напрямую нельзя; для досрочного освобождения используйте <code>std::mem::drop(value)</code>, передав владение.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>struct CustomSmartPointer {
+    data: String,
+}
+
+impl Drop for CustomSmartPointer {
+    fn drop(&amp;mut self) {
+        println!("Dropping CustomSmartPointer with data `{}`!", self.data);
+    }
+}
+
+fn main() {
+    let c = CustomSmartPointer {
+        data: String::from("my stuff"),
+    };
+    let d = CustomSmartPointer {
+        data: String::from("other stuff"),
+    };
+    println!("CustomSmartPointers created");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let c = CustomSmartPointer {
+        data: String::from("some data"),
+    };
+    println!("CustomSmartPointer created");
+    drop(c);
+    println!("CustomSmartPointer dropped before the end of main");
+}</code></pre>
+            <details class="quiz">
+          <summary>В каком порядке будут удалены переменные <code>a</code>, <code>b</code>, <code>c</code>, созданные в этом порядке в одном блоке, и почему?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Сначала <code>c</code>, затем <code>b</code>, затем <code>a</code> — в порядке, обратном созданию (LIFO). Более поздние значения могут зависеть от более ранних, поэтому они должны быть удалены первыми.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="rc" data-keywords="Rc&lt;T&gt; разделяемое владение shared ownership reference counting счётчик ссылок Rc::new Rc::clone strong_count Cons(i32, Rc&lt;List&gt;) E0382 однопоточный single-threaded неизменяемость Rc&lt;RefCell&lt;T&gt;&gt;">Rc&lt;T&gt;</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Обычно владелец у значения ровно один: переменная, поле или элемент коллекции. Но бывает, что на одни данные должны ссылаться несколько частей программы, и заранее неизвестно, какая из них закончит последней. Пример — граф: на одну вершину могут указывать несколько рёбер, и вершина должна жить, пока существует хотя бы одно ребро. Владеть значением совместно позволяет тип <code>Rc&lt;T&gt;</code> — сокращение от <em>reference counting</em> (подсчёт ссылок).</p>
 
@@ -641,7 +777,49 @@ count after c goes out of scope = 2</code></pre>
         </details>
 
                 <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Rc&lt;T&gt;</code> позволяет нескольким владельцам читать одни данные в одном потоке. Rc::clone увеличивает счётчик сильных ссылок, а не копирует T; при последней сильной ссылке данные освобождаются. Для потоков используйте Arc.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>enum List {
+    Cons(i32, Rc&lt;List&gt;),
+    Nil,
+}
+
+use crate::List::{Cons, Nil};
+use std::rc::Rc;
+
+fn main() {
+    let a = Rc::new(Cons(5, Rc::new(Cons(10, Rc::new(Nil)))));
+    let b = Cons(3, Rc::clone(&amp;a));
+    let c = Cons(4, Rc::clone(&amp;a));
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let a = Rc::new(Cons(5, Rc::new(Cons(10, Rc::new(Nil)))));
+    println!("count after creating a = {}", Rc::strong_count(&amp;a));
+    let b = Cons(3, Rc::clone(&amp;a));
+    println!("count after creating b = {}", Rc::strong_count(&amp;a));
+    {
+        let c = Cons(4, Rc::clone(&amp;a));
+        println!("count after creating c = {}", Rc::strong_count(&amp;a));
+    }
+    println!("count after c goes out of scope = {}", Rc::strong_count(&amp;a));
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>Rc::clone(&amp;a)</code> отличается от <code>a.clone()</code> и почему принято писать первое?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>По результату почти ничем: оба увеличивают счётчик ссылок на единицу. <code>Rc::clone(&amp;a)</code> — соглашение, которое явно показывает, что это не глубокая копия данных, а дешёвое увеличение счётчика. Глубокие копии дороги, и их полезно отличать при чтении кода.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="refcell" data-keywords="RefCell&lt;T&gt; интерьерная изменяемость interior mutability borrow borrow_mut Ref RefMut runtime проверка заимствований panic already borrowed already mutably borrowed E0502 E0596 Rc&lt;RefCell&lt;T&gt;&gt; Cons(Rc&lt;RefCell&lt;i32&gt;&gt;) Cell Mutex однопоточный std::cell::RefCell std::rc::Rc">RefCell&lt;T&gt;</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Интерьерная изменяемость</strong> (interior mutability) — это приём, который позволяет менять данные, даже когда на них есть неизменяемые ссылки. Обычно правила заимствования это запрещают. Чтобы обойти ограничение, структура внутри использует <code>unsafe</code>-код и сама следит за правилами: компилятор не может проверить их сам, поэтому проверка переносится на время выполнения. Наружу при этом торчит безопасный API, а сам тип снаружи выглядит неизменяемым.</p>
 
@@ -931,7 +1109,50 @@ c after = Cons(RefCell { value: 4 }, Cons(RefCell { value: 15 }, Nil))</code></p
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>RefCell&lt;T&gt;</code> реализует внутреннюю изменяемость: borrow()/borrow_mut() проверяют правила заимствования во время выполнения, при конфликте паникуют. Аналоги try_borrow возвращают ошибку.</p>
+            <p>Rc&lt;RefCell&lt;T&gt;&gt; позволяет нескольким владельцам изменять данные в одном потоке. Для потокобезопасного разделяемого состояния подходят Arc и Mutex; RefCell сам по себе не Sync.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>#[derive(Debug)]
+enum List {
+    Cons(Rc&lt;RefCell&lt;i32&gt;&gt;, Rc&lt;List&gt;),
+    Nil,
+}
+
+use crate::List::{Cons, Nil};
+use std::cell::RefCell;
+use std::rc::Rc;
+
+fn main() {
+    let value = Rc::new(RefCell::new(5));
+
+    let a = Rc::new(Cons(Rc::clone(&amp;value), Rc::new(Nil)));
+
+    let b = Cons(Rc::new(RefCell::new(3)), Rc::clone(&amp;a));
+    let c = Cons(Rc::new(RefCell::new(4)), Rc::clone(&amp;a));
+
+    *value.borrow_mut() += 10;
+
+    println!("a after = {a:?}");
+    println!("b after = {b:?}");
+    println!("c after = {c:?}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему попытка сделать <code>self.sent_messages.push(...)</code> в методе с <code>&amp;self</code> не компилируется и как помогает <code>RefCell</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Через <code>&amp;self</code> полем нельзя владеть изменяемо, поэтому компилятор выдаёт <code>E0596</code>. Если обернуть поле в <code>RefCell&lt;Vec&lt;String&gt;&gt;</code>, метод <code>borrow_mut()</code> вернёт <code>RefMut</code>, через который вектор можно менять, хотя сама структура остаётся неизменяемой. Проверка правил заимствования переходит в рантайм.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="cikly-ssylok" data-keywords="циклы ссылок reference cycles утечка памяти memory leak Rc RefCell tail next Weak&lt;T&gt; downgrade upgrade strong_count weak_count дерево Node parent children RefCell&lt;Weak&lt;Node&gt;&gt; RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;">Циклы ссылок</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Rust предотвращает висячие ссылки и двойное освобождение, но допускает <strong>утечки памяти</strong> (memory leaks): память, которая не освобождается. Цикл ссылок из <code>Rc&lt;T&gt;</code> и <code>RefCell&lt;T&gt;</code> не позволяет счётчикам обнулиться; значения остаются в куче.</p>
 
@@ -1169,6 +1390,69 @@ leaf strong = 1, weak = 0</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Цикл сильных Rc-ссылок не освобождается, потому что счётчики не достигают нуля. <code>Weak&lt;T&gt;</code> не удерживает значение живым: Rc::downgrade создаёт слабую ссылку, upgrade() возвращает Option&lt;Rc&lt;T&gt;&gt;.</p>
+            <p>В дереве храните детей через сильные Rc, а ссылку ребёнка на родителя — через Weak. Так удаление корня не оставит цикл владения.</p>
+            <pre data-lang="rust" data-title="работа с Weak"><code>use std::rc::{Rc, Weak};
+
+fn main() {
+    let strong = Rc::new(String::from("данные"));
+
+    // Слабая ссылка не увеличивает strong_count.
+    let weak: Weak&lt;String&gt; = Rc::downgrade(&amp;strong);
+
+    // upgrade() возвращает Some(Rc&lt;T&gt;), пока данные живы.
+    match weak.upgrade() {
+        Some(rc) =&gt; println!("данные живы: {rc}"),
+        None =&gt; println!("данные уже удалены"),
+    }
+
+    drop(strong);
+
+    // После удаления всех сильных ссылок upgrade() даёт None.
+    assert!(weak.upgrade().is_none());
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::cell::RefCell;
+use std::rc::{Rc, Weak};
+
+#[derive(Debug)]
+struct Node {
+    value: i32,
+    parent: RefCell&lt;Weak&lt;Node&gt;&gt;,
+    children: RefCell&lt;Vec&lt;Rc&lt;Node&gt;&gt;&gt;,
+}
+
+fn main() {
+    let leaf = Rc::new(Node {
+        value: 3,
+        parent: RefCell::new(Weak::new()),
+        children: RefCell::new(vec![]),
+    });
+
+    println!("leaf parent = {:?}", leaf.parent.borrow().upgrade());
+
+    let branch = Rc::new(Node {
+        value: 5,
+        parent: RefCell::new(Weak::new()),
+        children: RefCell::new(vec![Rc::clone(&amp;leaf)]),
+    });
+
+    *leaf.parent.borrow_mut() = Rc::downgrade(&amp;branch);
+
+    println!("leaf parent = {:?}", leaf.parent.borrow().upgrade());
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему после выхода <code>a</code> и <code>b</code> из области видимости в примере с циклом память не освобождается?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>a</code> ссылается на <code>b</code>, а <code>b</code> — на <code>a</code> через <code>Rc</code>, поэтому <code>strong_count</code> каждого из них снижается только с 2 до 1 и не доходит до нуля. <code>Rc&lt;T&gt;</code> освобождает данные лишь при <code>strong_count == 0</code>, поэтому оба списка остаются в памяти навсегда.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

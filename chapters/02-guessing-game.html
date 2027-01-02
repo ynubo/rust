@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 2 <span class="dot"></span> 3-е издание <span class="dot"></span> ~22 мин</div>
+          <div class="chapter-kicker">Глава 2 <span class="dot"></span> 3-е издание <span class="dot"></span> ~6 мин кратко</div>
           <h1>Игра «Угадай число»</h1>
           <p class="lead">Напишем игру: программа загадывает число, читает догадки и сравнивает их до победы. Освоим переменные, <code>match</code>, внешние крейты и циклы.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 22 мин чтения</span>
+            <span class="chip">📖 6 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -84,6 +89,10 @@
 
         <!-- ============================================================ -->
         <h2 id="zagadka" data-keywords="угадай число guessing game cargo new проект правила игра"><span class="h-num">2.1</span> Как устроена игра</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Правила простые:</p>
         <ol>
@@ -106,7 +115,20 @@ Hello, world!</code></pre>
         <p>Весь остальной код этой главы пишется в <code>src/main.rs</code>. Команда <code>cargo run</code> здесь особенно удобна: изменил код — сразу запустил и проверил.</p>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Создадим игру: программа загадывает число от 1 до 100, игрок вводит догадки и получает подсказки «меньше» или «больше», пока не угадает. Создайте проект Cargo.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo new guessing_game
+$ cd guessing_game</code></pre>
+          </div>
+        </div>
+
         <h2 id="vvod" data-keywords="stdin read_line String::new expect Result prelude use std::io &amp;mut ссылка println форматирование фигурные скобки placeholder читать ввод клавиатуры"><span class="h-num">2.2</span> Читаем догадку</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Сначала прочитаем догадку с клавиатуры и выведем её. Откройте <code>src/main.rs</code>:</p>
 
@@ -207,7 +229,41 @@ You guessed: 6</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>String::new()</code> создаёт пустую строку. <code>let mut</code> разрешает менять переменную, <code>std::io::stdin().read_line(&amp;mut guess)</code> читает строку с клавиатуры через изменяемую ссылку.</p>
+            <p>Метод возвращает <code>Result</code>; <code>.expect(...)</code> извлекает успешное значение или завершает программу с сообщением об ошибке. По умолчанию переменные неизменяемы.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::io;
+
+fn main() {
+    println!("Guess the number!");
+
+    println!("Please input your guess.");
+
+    let mut guess = String::new();
+
+    io::stdin()
+        .read_line(&mut guess)
+        .expect("Failed to read line");
+
+    println!("You guessed: {guess}");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>guess</code> объявлена как <code>let mut guess</code>, а не <code>let guess</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Потому что <code>read_line</code> дописывает прочитанное в строку, то есть меняет её значение. Передать <code>&amp;mut guess</code> можно только для изменяемой переменной.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="sluchaynoe-chislo" data-keywords="rand крейт crate Cargo.toml зависимости crates.io Cargo.lock cargo update random_range SemVer rng prelude cargo doc случайное число"><span class="h-num">2.3</span> Случайное число</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Теперь программе нужно загадать число от 1 до 100 — причём при каждом запуске разное, иначе играть будет неинтересно. В стандартной библиотеке генератора случайных чисел нет, зато есть крейт <code>rand</code> — библиотека из экосистемы Rust (её страница: <a href="https://crates.io/crates/rand" target="_blank" rel="noopener">crates.io/crates/rand</a>).</p>
 
@@ -318,7 +374,28 @@ You guessed: 5</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Добавьте зависимость rand в Cargo.toml (версия указана в примере) и соберите проект: Cargo скачает крейт. <code>rand::rng().random_range(1..=100)</code> (с импортом <code>rand::prelude::*</code>) выбирает число из включительного диапазона, включая 100.</p>
+            <p>Зависимости и их точные версии фиксируются в Cargo.lock; этот файл полезно сохранять для воспроизводимой сборки приложения.</p>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[dependencies]
+rand = "0.10.1"</code></pre>
+            <details class="quiz">
+          <summary>Что означает запись <code>rand = "0.10.1"</code> в <code>Cargo.toml</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Любую версию от 0.10.1 включительно до 0.11.0 <em>не</em> включительно: краткая запись <code>^0.10.1</code>. Версия 0.11.0 уже не подойдёт.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="sravnenie" data-keywords="match Ordering cmp compare типы parse shadowing затенение u32 ошибка E0308 сравнение догадки секретное число enum"><span class="h-num">2.4</span> Сравниваем с секретом</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Сравним догадку с секретным числом. Следующий код <strong>не соберётся</strong>: ошибка продемонстрирует проверку типов.</p>
 
@@ -457,7 +534,27 @@ Too big!</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Ввод — строка; <code>trim()</code> убирает пробелы и перевод строки, <code>parse::&lt;u32&gt;()</code> преобразует её в целое без знака. Повторный <code>let guess</code> затеняет старую переменную новым типом.</p>
+            <p><code>guess.cmp(&amp;secret_number)</code> возвращает <code>Ordering::Less</code>, <code>Greater</code> или <code>Equal</code>. Обработайте все три ветви через <code>match</code>.</p>
+            <pre data-lang="rust" data-title="фрагмент"><code>let guess: u32 = guess.trim().parse().expect("Please type a number!");</code></pre>
+            <details class="quiz">
+          <summary>Зачем перед <code>parse()</code> вызывать <code>trim()</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>read_line</code> оставляет в строке символ перевода строки от нажатия Enter: <code>"5\n"</code>. <code>parse</code> не считает такое значение числом, поэтому края строки нужно очистить.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="cikl" data-keywords="loop цикл break continue match Ok Err парсинг неверный ввод бесконечный цикл ctrl-C panic continue"><span class="h-num">2.5</span> Цикл и выход из игры</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Сейчас у игрока одна попытка. Добавим <code>loop</code> — бесконечный цикл, который даст сколько угодно попыток. Всё, начиная с приглашения ввести догадку, переносим внутрь тела цикла:</p>
 
@@ -575,7 +672,29 @@ You win!</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>loop</code> повторяет чтение и сравнение. Для неверного ввода обработайте <code>Err</code> при преобразовании строки и используйте <code>continue</code>, чтобы перейти к следующей попытке. При совпадении числа выполните <code>break</code>.</p>
+            <pre data-lang="rust" data-title="фрагмент"><code>        let guess: u32 = match guess.trim().parse() {
+            Ok(num) =&gt; num,
+            Err(_) =&gt; continue,
+        };</code></pre>
+            <details class="quiz">
+          <summary>Что делает ветка <code>Err(_) =&gt; continue</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Если строку не удалось превратить в число, программа пропускает остаток текущей итерации и сразу переходит к следующей — снова просит ввести догадку. Никакого аварийного завершения.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="itog" data-keywords="итоговый код финальная версия убрать println секрет guessing game готово"><span class="h-num">2.6</span> Итоговый код</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Удалим отладочный вывод секретного числа: <code>println!("The secret number is: {secret_number}");</code>. Итог:</p>
 
@@ -617,6 +736,49 @@ fn main() {
 }</code></pre>
 
         <p>В программе использованы <code>let</code>, <code>match</code>, циклы, <code>continue</code> и <code>break</code>, внешний крейт, <code>Result</code> и затенение. Подробности — далее в книге.</p>
+
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Соберите все шаги в программу ниже. Запустите её через <code>cargo run</code>, попробуйте буквы, слишком маленькое и слишком большое число, затем правильную догадку.</p>
+            <pre data-lang="rust" data-title="src/main.rs — окончательная версия"><code>use std::cmp::Ordering;
+use std::io;
+
+use rand::prelude::*;
+
+fn main() {
+    println!("Guess the number!");
+
+    let secret_number = rand::rng().random_range(1..=100);
+
+    loop {
+        println!("Please input your guess.");
+
+        let mut guess = String::new();
+
+        io::stdin()
+            .read_line(&amp;mut guess)
+            .expect("Failed to read line");
+
+        let guess: u32 = match guess.trim().parse() {
+            Ok(num) =&gt; num,
+            Err(_) =&gt; continue,
+        };
+
+        println!("You guessed: {guess}");
+
+        match guess.cmp(&amp;secret_number) {
+            Ordering::Less =&gt; println!("Too small!"),
+            Ordering::Greater =&gt; println!("Too big!"),
+            Ordering::Equal =&gt; {
+                println!("You win!");
+                break;
+            }
+        }
+    }
+}</code></pre>
+          </div>
+        </div>
 
         <div class="keypoints">
           <h2>Что запомнить</h2>

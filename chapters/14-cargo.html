@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 14 <span class="dot"></span> 3-е издание <span class="dot"></span> ~34 мин</div>
+          <div class="chapter-kicker">Глава 14 <span class="dot"></span> 3-е издание <span class="dot"></span> ~9 мин кратко</div>
           <h1>Cargo и crates.io</h1>
           <p class="lead">Cargo не только собирает и тестирует код: <strong>профили сборки</strong> (release profiles), публикация <strong>крейтов</strong> на crates.io, <strong>рабочие пространства</strong> (workspaces), установка программ и расширение командами.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 34 мин чтения</span>
+            <span class="chip">📖 9 мин краткого чтения</span>
             <span class="chip">Уровень: уверенный новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="profili-sborki" data-keywords="профили сборки release profiles профиль dev release opt-level debug Cargo.toml profile.dev profile.release оптимизация отладка debuginfo время компиляции размер бинарника --release">Профили сборки</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Профиль сборки</strong> (release profile) — это именованный набор настроек компилятора. Cargo уже содержит готовые профили, но вы можете переопределить любую их настройку под свои задачи. Профили независимы друг от друга: изменение одного не затрагивает остальные.</p>
 
@@ -158,7 +167,30 @@ opt-level = 1</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Cargo использует dev при обычной сборке и release при <code>--release</code>. Профили настраиваются в Cargo.toml, например через opt-level: больше оптимизации обычно увеличивает время сборки, но ускоряет выполнение.</p>
+            <pre data-lang="toml" data-title="Cargo.toml — значения по умолчанию"><code>[profile.dev]
+opt-level = 0
+
+[profile.release]
+opt-level = 3</code></pre>
+            <details class="quiz">
+          <summary>Почему у профиля <code>dev</code> по умолчанию <code>opt-level = 0</code>, а у <code>release</code> — <code>3</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>dev</code> собирается много раз в день, поэтому важнее скорость компиляции, даже если код работает медленнее. <code>release</code> собирается один раз, а запускается многократно, поэтому имеет смысл потратить время на оптимизации и получить быстрый код и меньший бинарник.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="publikaciya" data-keywords="публикация крейта publishing crates.io документация documentation comments doc comments inner doc comments /// //! cargo doc cargo doc --open doctests cargo test реэкспорт re-exporting pub use cargo publish cargo login cargo package Cargo.toml metadata метаданные name version authors description license homepage repository keywords categories semver cargo publish --dry-run cargo yank отзыв версии лицензия SPDX">Публикация крейта</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Crates.io — реестр зависимостей Cargo и ваших опубликованных крейтов. Другие разработчики добавляют их в <code>Cargo.toml</code>. Реестр распространяет исходники; перед публикацией подготовьте документацию и публичный API.</p>
 
@@ -482,7 +514,53 @@ You may press ctrl-c to skip waiting; the crate should be available shortly.
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Документацию API пишите в ///, документацию крейта или модуля — в //!. Примеры в документации проверяются cargo test; cargo doc --open показывает результат. <code>pub use</code> помогает сформировать удобный публичный API.</p>
+            <p>Для публикации на crates.io заполните метаданные и лицензию, войдите через cargo login, проверьте содержимое cargo package и cargo publish --dry-run. Выпущенная версия неизменяема; cargo yank запрещает новые разрешения зависимости на неё, но не удаляет файлы и не ломает существующие lock-файлы.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>/// Adds one to the number given.
+///
+/// # Examples
+///
+/// ```
+/// let arg = 5;
+/// let answer = my_crate::add_one(arg);
+///
+/// assert_eq!(6, answer);
+/// ```
+pub fn add_one(x: i32) -&gt; i32 {
+    x + 1
+}</code></pre>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[package]
+name = "guessing_game"
+version = "0.1.0"
+edition = "2024"
+description = "A fun game where you guess what number the computer has chosen."
+license = "MIT OR Apache-2.0"
+
+[dependencies]</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo package
+   Packaging guessing_game v0.1.0 (file:///projects/guessing_game)
+    Packaged 6 files, 1.2KiB (895.0B compressed)
+   Verifying guessing_game v0.1.0 (file:///projects/guessing_game)
+   Compiling guessing_game v0.1.0
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.19s</code></pre>
+            <details class="quiz">
+          <summary>Чем комментарий <code>///</code> отличается от <code>//!</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>///</code> документирует элемент, который идёт <strong>после</strong> него (функцию, структуру, модуль). <code>//!</code> документирует элемент, <strong>внутри которого</strong> находится, — обычно это файл корня крейта или модуль целиком.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="rabochie-prostranstva" data-keywords="рабочие пространства workspace workspaces Cargo.toml members resolver Cargo.lock target add_one add_one add_two -p path dependency зависимости между крейтами тесты публикация рабочие пространства default-members">Рабочие пространства</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Когда проект растёт, один крейт становится большим и неудобным. Cargo предлагает <strong>рабочие пространства</strong> (workspaces) — способ управлять несколькими связанными пакетами, которые разрабатываются вместе. Рабочее пространство — это набор пакетов с общим <code>Cargo.lock</code> и общим выходным каталогом <code>target</code>.</p>
 
@@ -659,7 +737,31 @@ running 0 tests</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Workspace объединяет несколько пакетов, общий Cargo.lock и каталог target. Корневой Cargo.toml содержит [workspace] и members, каждый пакет имеет свои зависимости. Локальную библиотеку подключайте через path.</p>
+            <p><code>cargo run -p adder</code> выбирает пакет, <code>cargo test --workspace</code> проверяет все; workspace-зависимости можно наследовать через workspace = true.</p>
+            <pre data-lang="toml" data-title="Cargo.toml"><code>[workspace]
+resolver = "3"
+members = ["adder", "add_one"]</code></pre>
+            <pre data-lang="toml" data-title="adder/Cargo.toml"><code>[dependencies]
+add_one = { path = "../add_one" }</code></pre>
+            <details class="quiz">
+          <summary>Где в рабочем пространстве находятся <code>Cargo.lock</code> и <code>target</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>В корне рабочего пространства. Один <code>Cargo.lock</code> гарантирует общие версии зависимостей, а общий <code>target</code> избавляет от повторной компиляции крейтов при сборке каждого из них.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="ustanovka" data-keywords="установка программ cargo install бинарные крейты binary target ripgrep --path --root PATH .cargo/bin cargo uninstall обновление установка из crates.io расширения">Установка программ</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><code>cargo install</code> устанавливает <strong>бинарные крейты</strong> (binary crates) из crates.io для локального запуска. Это не замена apt, dnf или brew. Пакету нужна <strong>бинарная цель</strong> (binary target) — <code>src/main.rs</code> или цель в манифесте. Библиотека сама не запускается; тип крейта описывают в README.</p>
 
@@ -735,7 +837,37 @@ $ cargo install ripgrep --locked</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>cargo install</code> устанавливает бинарные крейты в ~/.cargo/bin (папка должна быть в PATH). Можно установить конкретную версию, локальный проект через --path или репозиторий через --git. cargo uninstall удаляет установленную программу.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo install ripgrep
+    Updating crates.io index
+  Downloaded ripgrep v14.1.1
+  Downloaded 1 crate (213.6 KB) in 0.40s
+  Installing ripgrep v14.1.1
+--пропущено--
+   Compiling grep v0.3.2
+    Finished `release` profile [optimized + debuginfo] target(s) in 6.73s
+  Installing ~/.cargo/bin/rg
+   Installed package `ripgrep v14.1.1` (executable `rg`)</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo uninstall ripgrep
+  Removing /home/user/.cargo/bin/rg</code></pre>
+            <details class="quiz">
+          <summary>Куда <code>cargo install</code> устанавливает бинарники и что с ними потом делать?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>В <code>$HOME/.cargo/bin</code> (при стандартной установке через rustup). Этот каталог должен быть в <code>$PATH</code>, тогда установленные программы запускаются по имени.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="svoi-komandy" data-keywords="свои команды cargo custom commands cargo-something cargo something cargo --list алиасы alias .cargo/config.toml config.toml b t rr расширения cargo cargo install">Свои команды Cargo</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Cargo расширяется новыми подкомандами без изменения самого Cargo. Если в вашем <code>$PATH</code> лежит бинарник с именем <code>cargo-something</code>, его можно запустить как подкоманду Cargo:</p>
 
@@ -802,7 +934,26 @@ bb = "build --all-targets"</code></pre>
             <li><code>cargo install</code> ставит бинарные крейты в <code>$HOME/.cargo/bin</code>, а расширения <code>cargo-something</code> и алиасы из <code>.cargo/config.toml</code> добавляют собственные команды.</li>
           </ul>
         </div>
-      </article>
+      </div>
+          </details>
+          <div class="section-brief">
+            <p>Исполняемый файл cargo-something в PATH становится командой <code>cargo something</code>. <code>cargo --list</code> показывает доступные команды. Частые команды можно сокращать через [alias] в .cargo/config.toml.</p>
+            <pre data-lang="toml" data-title=".cargo/config.toml"><code>[alias]
+b = "build"
+t = "test"
+rr = "run --release"
+bb = "build --all-targets"</code></pre>
+            <details class="quiz">
+          <summary>Как запустить установленную программу <code>cargo-my-tool</code> как подкоманду Cargo?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Написать <code>cargo my-tool</code>. Cargo найдёт в <code>$PATH</code> исполняемый файл <code>cargo-my-tool</code> и запустит его. Такие команды видны в <code>cargo --list</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
+        </article>
 
       <div class="keypoints">
         <h2>Что запомнить</h2>

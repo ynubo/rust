@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 18 <span class="dot"></span> 3-е издание <span class="dot"></span> ~42 мин</div>
+          <div class="chapter-kicker">Глава 18 <span class="dot"></span> 3-е издание <span class="dot"></span> ~11 мин кратко</div>
           <h1>Объектно-ориентированные возможности</h1>
           <p class="lead">В Rust нет классов и наследования, но есть структуры, перечисления, трейты и <strong>трейт-объекты</strong> (trait objects) для полиморфизма во время выполнения. Разберём ООП (object-oriented programming), <code>dyn Trait</code> и реализацию паттерна состояния через <code>enum</code> и типы.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 42 мин чтения</span>
+            <span class="chip">📖 11 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -81,6 +86,10 @@
 
         <!-- ============================================================ -->
         <h2 id="priznaki-oop" data-keywords="ООП oop объектно-ориентированное программирование object-oriented programming объект object инкапсуляция encapsulation наследование inheritance полиморфизм polymorphism композиция composition трейт trait методы методы по умолчанию default methods обобщения generics ограничения трейтов trait bounds Simula Алан Кэй Alan Kay Gang of Four AveragedCollection pub приватные поля">Признаки ООП</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Единого мнения о том, что именно делает язык объектно-ориентированным, нет. Термин появился в 1960-х: объекты как программную концепцию впервые опробовали в Simula, а Алан Кэй (Alan Kay) описал архитектуру, в которой объекты обмениваются сообщениями, и в 1967 году назвал её объектно-ориентированным программированием. Обычно к ООП относят три черты: объекты, инкапсуляцию и наследование. Посмотрим, как каждая из них выглядит в Rust.</p>
 
@@ -214,7 +223,57 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Rust поддерживает инкапсуляцию: приватные поля хранят инварианты, публичные методы — контролируемый интерфейс. Наследования классов нет; вместо него используют композицию и трейты с общим поведением.</p>
+            <p>Полиморфизм реализуется через generics (статическая диспетчеризация) или trait objects (динамическая).</p>
+            <pre data-lang="rust" data-title="src/lib.rs — инкапсуляция AveragedCollection"><code>pub struct AveragedCollection {
+    list: Vec&lt;i32&gt;,
+    average: f64,
+}
+
+impl AveragedCollection {
+    pub fn add(&amp;mut self, value: i32) {
+        self.list.push(value);
+        self.update_average();
+    }
+
+    pub fn remove(&amp;mut self) -&gt; Option&lt;i32&gt; {
+        let result = self.list.pop();
+        match result {
+            Some(value) =&gt; {
+                self.update_average();
+                Some(value)
+            }
+            None =&gt; None,
+        }
+    }
+
+    pub fn average(&amp;self) -&gt; f64 {
+        self.average
+    }
+
+    fn update_average(&amp;mut self) {
+        let total: i32 = self.list.iter().sum();
+        self.average = total as f64 / self.list.len() as f64;
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Достаточно ли в Rust структур с <code>impl</code>, чтобы считать язык объектно-ориентированным по определению банды четырёх?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Да. Банда четырёх определяет объект как упаковку данных и процедур, работающих с этими данными. Структура хранит поля, а <code>impl</code> добавляет методы, так что функциональность объекта есть. Отличие лишь в том, что данные и поведение описаны раздельно и слово «объект» в языке не используется.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="trejt-obekty" data-keywords="трейт-объект trait object dyn Trait Box&lt;dyn Trait&gt; &amp;dyn Trait указатель pointer vtable таблица методов динамическая диспетчеризация dynamic dispatch статическая диспетчеризация static dispatch мономорфизация monomorphization стирание типов type erasure Draw Screen Button SelectBox E0277 dyn compatibility object safety порог объекта unsized срезы DST Sized">Трейт-объекты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>В главе 8 мы видели, что <code>Vec&lt;T&gt;</code> хранит элементы только одного типа. Обойти это можно перечислением с вариантами для каждого известного типа, но такой подход годится, лишь когда набор типов фиксирован заранее. Библиотеке графического интерфейса (GUI) нужно другое: пусть пользователи добавляют собственные типы кнопок, полей и изображений, а библиотека умеет их рисовать, не зная о них на этапе компиляции.</p>
 
@@ -426,7 +485,64 @@ help: the trait `Draw` is implemented for `Button`
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>Box&lt;dyn Draw&gt;</code> хранит объект любого типа, реализующего Draw; во время выполнения вызов выбирается через таблицу методов. Поэтому коллекция может содержать разные конкретные типы, реализующие общий трейт.</p>
+            <p><code>Screen&lt;T: Draw&gt;</code> хранит один конкретный T и использует статическую диспетчеризацию. Для dyn трейт должен быть dyn-совместимым; например, обычные generic-методы без ограничения Self: Sized не подходят.</p>
+            <pre data-lang="rust" data-title="src/lib.rs — экран с трейт-объектами и Button"><code>pub trait Draw {
+    fn draw(&amp;self);
+}
+
+pub struct Screen {
+    pub components: Vec&lt;Box&lt;dyn Draw&gt;&gt;,
+}
+
+impl Screen {
+    pub fn run(&amp;self) {
+        for component in self.components.iter() {
+            component.draw();
+        }
+    }
+}
+
+pub struct Button {
+    pub width: u32,
+    pub height: u32,
+    pub label: String,
+}
+
+impl Draw for Button {
+    fn draw(&amp;self) {
+        // здесь была бы отрисовка кнопки
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs — обобщённый Screen&lt;T&gt;"><code>pub struct Screen&lt;T: Draw&gt; {
+    pub components: Vec&lt;T&gt;,
+}
+
+impl&lt;T: Draw&gt; Screen&lt;T&gt; {
+    pub fn run(&amp;self) {
+        for component in self.components.iter() {
+            component.draw();
+        }
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>Screen</code> с полем <code>Vec&lt;Box&lt;dyn Draw&gt;&gt;</code> может хранить и <code>Button</code>, и <code>SelectBox</code>, а <code>Screen&lt;T: Draw&gt;</code> с <code>Vec&lt;T&gt;</code> — нет?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>У обобщённой структуры <code>T</code> — один конкретный тип на весь экземпляр, поэтому все элементы <code>Vec&lt;T&gt;</code> обязаны быть одного типа. У трейт-объекта <code>Box&lt;dyn Draw&gt;</code> конкретный тип стёрт, и каждый элемент вектора может быть <code>Box</code> от своего типа, лишь бы он реализовывал <code>Draw</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="oop-patterny" data-keywords="паттерн состояния state pattern blog Post Draft PendingReview Published State trait Box&lt;dyn State&gt; Option take Box&lt;Self&gt; request_review approve content as_ref unwrap enum State типобезопасность type state typestate конечный автомат композиция trade-offs мономорфизация">ООП-паттерны</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><strong>Паттерн состояния</strong> (state pattern) — классический объектно-ориентированный приём: у значения есть внутреннее состояние, представленное отдельным объектом, и поведение значения меняется в зависимости от этого состояния. Значение, которое хранит состояние, ничего не знает о деталях поведения — оно лишь делегирует вызовы текущему состоянию. Когда требования меняются, правится код одного состояния, а не всех методов подряд.</p>
 
@@ -680,6 +796,47 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Паттерн State хранит состояние объекта и делегирует ему допустимые операции: черновик, проверка, публикация. Через динамический трейт можно менять состояние во время работы.</p>
+            <p>Альтернатива Rust — отдельные типы DraftPost, PendingReviewPost и Post, с переходами, потребляющими старое значение. Тогда недопустимые операции (например чтение неопубликованного текста) исключаются при компиляции. Полные реализации обоих подходов — в подробном разборе.</p>
+            <pre data-lang="rust" data-title="src/main.rs — желаемое поведение API блога"><code>use blog::Post;
+
+fn main() {
+    let mut post = Post::new();
+
+    post.add_text("Я съел салат на обед");
+    assert_eq!("", post.content());
+
+    post.request_review();
+    assert_eq!("", post.content());
+
+    post.approve();
+    assert_eq!("Я съел салат на обед", post.content());
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs — состояние в типах"><code>use blog::Post;
+
+fn main() {
+    let mut post = Post::new();
+
+    post.add_text("Я съел салат на обед");
+
+    let post = post.request_review();
+    let post = post.approve();
+
+    assert_eq!("Я съел салат на обед", post.content());
+}</code></pre>
+            <details class="quiz">
+          <summary>Зачем в <code>Post</code> с <code>Box&lt;dyn State&gt;</code> поле <code>state</code> обёрнуто в <code>Option</code> и используется <code>take()</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Чтобы переместить текущее состояние по владению в метод <code>request_review</code> или <code>approve</code>, который принимает <code>self: Box&lt;Self&gt;</code>. Из-за <code>&amp;mut self</code> напрямую переместить поле нельзя, поэтому <code>take()</code> забирает <code>Some</code> и оставляет <code>None</code>, а затем результат вызова записывается обратно. Это также не даёт использовать старое состояние после перехода.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

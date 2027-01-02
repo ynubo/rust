@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 12 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
+          <div class="chapter-kicker">Глава 12 <span class="dot"></span> 3-е издание <span class="dot"></span> ~15 мин кратко</div>
           <h1>Проект: консольная утилита</h1>
           <p class="lead">Создадим <strong>minigrep</strong> по образцу <code>grep</code> (globally search a regular expression and print): утилита принимает запрос и файл, печатает совпадающие строки. Темы: аргументы командной строки (command line arguments), чтение файлов, обработка ошибок (error handling), разработка через тестирование (test-driven development, TDD), переменные окружения (environment variables) и стандартный поток ошибок (standard error, stderr).</p>
           <div class="chapter-meta">
-            <span class="chip">📖 58 мин чтения</span>
+            <span class="chip">📖 15 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -82,6 +87,10 @@
 
         <!-- ============================================================ -->
         <h2 id="argumenty" data-keywords="аргументы командной строки command line arguments minigrep args env::args collect Vec String args_os OsString Unicode skip next Config Config::new Config::build parse_args unwrap_or_else process::exit Result 'static not enough arguments cargo run --">Аргументы командной строки</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Наша цель — программа, которую можно запустить так:</p>
 
@@ -338,7 +347,33 @@ fn main() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Проект minigrep принимает запрос и путь к файлу через аргументы CLI. <code>env::args()</code> отдаёт итератор строк, первый аргумент — имя программы; после него запрос и путь. <code>cargo run -- ...</code> передаёт параметры приложению, а не Cargo.</p>
+            <p>Храните их в Config и проверяйте число аргументов, чтобы сообщить понятную ошибку вместо паники при индексации.</p>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo run -- searchstring example-filename.txt</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::env;
+
+fn main() {
+    let args: Vec&lt;String&gt; = env::args().collect();
+    dbg!(args);
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему в <code>let args: Vec&lt;String&gt; = env::args().collect();</code> нужна аннотация типа <code>Vec&lt;String&gt;</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>collect()</code> может собрать итератор в разные коллекции (<code>Vec</code>, <code>HashSet</code>, <code>String</code> и т.д.), поэтому компилятор не может вывести тип сам. Аннотация выбирает конкретную коллекцию.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="chtenie-fajla" data-keywords="чтение файла read file fs::read_to_string std::fs file_path Result io::Error Result<String, io::Error> ошибка файла not found ? оператор вопроса Box dyn Error Box<dyn Error> Ok(()) poem.txt expect">Чтение файла</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Следующий шаг — прочитать файл, путь к которому лежит в <code>file_path</code>. Для проверки возьмём короткое стихотворение Эмили Дикинсон «I'm Nobody! Who are you?» и сохраним его в <code>poem.txt</code> в корне проекта:</p>
 
@@ -450,7 +485,35 @@ fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>fs::read_to_string(path)</code> читает весь UTF-8 файл и возвращает Result. Перенесите чтение в функцию run, возвращающую <code>Result&lt;(), Box&lt;dyn Error&gt;&gt;</code>, затем используйте ? для передачи ошибок открытия и чтения файла.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::error::Error;
+use std::fs;
+
+fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
+    let contents = fs::read_to_string(&amp;config.file_path)?;
+
+    println!("With text:\n{contents}");
+
+    Ok(())
+}</code></pre>
+            <details class="quiz">
+          <summary>Что вернёт <code>fs::read_to_string("poem.txt")</code> и что делает оператор <code>?</code> в <code>run</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Возвращает <code>Result&lt;String, std::io::Error&gt;</code>: <code>Ok</code> с содержимым файла или <code>Err</code> с причиной ошибки. Оператор <code>?</code> при <code>Err</code> досрочно возвращает ошибку из <code>run</code> (преобразованную в <code>Box&lt;dyn Error&gt;</code>), а при <code>Ok</code> разворачивает строку и продолжает выполнение.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="refaktoring-i-oshibki" data-keywords="рефакторинг refactoring обработка ошибок error handling модульность modularity lib.rs main.rs Config Config::build run pub fn run Box dyn Error Box<dyn Error> Result Ok(()) ? process::exit парсинг аргументов parse_config clone структура проекта">Рефакторинг и ошибки</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Прежде чем наращивать функциональность, наведём порядок. У текущей программы четыре проблемы:</p>
         <ol>
@@ -613,7 +676,66 @@ pub fn search&lt;'a&gt;(query: &amp;str, contents: &amp;'a str) -&gt; Vec&lt;&am
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Разделите приложение: src/main.rs разбирает аргументы и обрабатывает ошибки; src/lib.rs содержит Config, run и логику поиска. Конструктор Config::build возвращает Result вместо паники на недостающих аргументах.</p>
+            <p>При ошибке выведите сообщение и завершите процесс с ненулевым кодом. Так библиотека остаётся тестируемой, а CLI отвечает за взаимодействие с пользователем.</p>
+            <pre data-lang="text" data-title="структура проекта"><code>minigrep/
+├── Cargo.toml
+├── poem.txt
+└── src/
+    ├── main.rs   # разбор аргументов, обработка ошибок, выход
+    └── lib.rs    # Config, run, search и тесты</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>use std::error::Error;
+use std::fs;
+
+pub struct Config {
+    pub query: String,
+    pub file_path: String,
+}
+
+impl Config {
+    pub fn build(args: &amp;[String]) -&gt; Result&lt;Config, &amp;'static str&gt; {
+        if args.len() &lt; 3 {
+            return Err("not enough arguments");
+        }
+
+        let query = args[1].clone();
+        let file_path = args[2].clone();
+
+        Ok(Config { query, file_path })
+    }
+}
+
+pub fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
+    let contents = fs::read_to_string(&amp;config.file_path)?;
+
+    for line in search(&amp;config.query, &amp;contents) {
+        println!("{line}");
+    }
+
+    Ok(())
+}
+
+pub fn search&lt;'a&gt;(query: &amp;str, contents: &amp;'a str) -&gt; Vec&lt;&amp;'a str&gt; {
+    unimplemented!();
+}</code></pre>
+            <details class="quiz">
+          <summary>Зачем выносить логику из <code>main.rs</code> в <code>lib.rs</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Функцию <code>main</code> нельзя напрямую вызывать в тестах, а функции библиотечного крейта — можно. Кроме того, <code>main</code> остаётся маленьким и отвечает только за запуск и обработку ошибок, а логика переиспользуется и тестируется отдельно.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="tdd" data-keywords="TDD разработка через тестирование test-driven development тесты tests search search_case_insensitive lifetimes время жизни 'a contents lines contains to_lowercase Vec &str падающий тест unimplemented cfg(test) assert_eq поэма poem.txt регистр">Разработка через тестирование</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Теперь, когда <code>search</code> живёт в библиотеке отдельно от <code>main</code>, её легко тестировать: вызываем функцию с разными аргументами и проверяем возвращённые строки, не запуская бинарник. Функцию <code>search</code> напишем по методу <strong>разработки через тестирование</strong> (test-driven development, TDD):</p>
         <ol>
@@ -822,7 +944,83 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>TDD: сначала напишите тест с ожидаемыми строками, убедитесь, что он падает, затем реализуйте search. <code>contents.lines()</code> разбивает текст на строки, <code>line.contains(query)</code> проверяет совпадение. Возвращайте Vec&lt;&amp;str&gt;, привязанный lifetime к contents, а не к запросу.</p>
+            <p>Добавьте тест и функцию поиска без учёта регистра, сравнивая lowercase, но возвращая исходные строки.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn search&lt;'a&gt;(query: &amp;str, contents: &amp;'a str) -&gt; Vec&lt;&amp;'a str&gt; {
+    let mut results = Vec::new();
+
+    for line in contents.lines() {
+        if line.contains(query) {
+            results.push(line);
+        }
+    }
+
+    results
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn case_sensitive() {
+        let query = "duct";
+        let contents = "\
+Rust:
+safe, fast, productive.
+Pick three.
+Duct tape.";
+
+        assert_eq!(vec!["safe, fast, productive."], search(query, contents));
+    }
+
+    #[test]
+    fn case_insensitive() {
+        let query = "rUsT";
+        let contents = "\
+Rust:
+safe, fast, productive.
+Pick three.
+Trust me.";
+
+        assert_eq!(
+            vec!["Rust:", "Trust me."],
+            search_case_insensitive(query, contents)
+        );
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn search_case_insensitive&lt;'a&gt;(
+    query: &amp;str,
+    contents: &amp;'a str,
+) -&gt; Vec&lt;&amp;'a str&gt; {
+    let query = query.to_lowercase();
+    let mut results = Vec::new();
+
+    for line in contents.lines() {
+        if line.to_lowercase().contains(&amp;query) {
+            results.push(line);
+        }
+    }
+
+    results
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему в <code>search&lt;'a&gt;(query: &amp;str, contents: &amp;'a str) -&gt; Vec&lt;&amp;'a str&gt;</code> время жизни привязано к <code>contents</code>, а не к <code>query</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Возвращаемые строки — это срезы текста <code>contents</code>, а не строки запроса. Компилятор должен знать, что результат живёт не дольше <code>contents</code>; с <code>query</code> результат не связан.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="peremennaya-okruzheniya" data-keywords="переменные окружения environment variables env::var IGNORE_CASE ignore_case is_ok is_err Result VarError Config поле bool регистр case_sensitive search_case_insensitive тесты set_var unsafe PowerShell">Переменные окружения</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Добавим возможность искать без учёта регистра, включаемую через переменную окружения. Можно было бы сделать отдельный флаг командной строки, но переменная удобнее: пользователь выставляет <code>IGNORE_CASE=1</code> один раз, и все запуски в этой сессии терминала становятся регистронезависимыми.</p>
 
@@ -940,7 +1138,45 @@ PS&gt; Remove-Item Env:IGNORE_CASE</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>env::var(&quot;IGNORE_CASE&quot;).is_ok()</code> проверяет наличие переменной окружения; Config сохраняет флаг. В run выберите обычный или регистронезависимый поиск. В Linux/macOS можно установить переменную перед командой, в PowerShell — через $Env:IGNORE_CASE.</p>
+            <pre data-lang="rust" data-title="src/lib.rs (фрагмент)"><code>pub fn run(config: Config) -&gt; Result&lt;(), Box&lt;dyn Error&gt;&gt; {
+    let contents = fs::read_to_string(&amp;config.file_path)?;
+
+    let results = if config.ignore_case {
+        search_case_insensitive(&amp;config.query, &amp;contents)
+    } else {
+        search(&amp;config.query, &amp;contents)
+    };
+
+    for line in results {
+        println!("{line}");
+    }
+
+    Ok(())
+}</code></pre>
+            <pre data-lang="bash" data-title="терминал"><code>$ IGNORE_CASE=1 cargo run -- to poem.txt
+Are you nobody, too?
+How dreary to be somebody!
+To tell your name the livelong day
+To an admiring bog!</code></pre>
+            <details class="quiz">
+          <summary>Что возвращает <code>env::var("IGNORE_CASE")</code> и почему в коде используют <code>.is_ok()</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Возвращает <code>Result&lt;String, VarError&gt;</code>: <code>Ok(значение)</code>, если переменная задана, и <code>Err</code>, если нет (или значение не является корректным Unicode). Нам важно только наличие переменной, а не её значение, поэтому <code>.is_ok()</code> превращает результат в <code>bool</code>: <code>true</code> — искать без учёта регистра.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="stderr" data-keywords="stderr стандартный поток ошибок standard error stdout стандартный вывод standard output eprintln println перенаправление вывода redirect output.txt 2> 2>> process::exit код возврата 1 cargo run > output.txt">Вывод ошибок в stderr</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Сейчас все сообщения печатаются через <code>println!</code>, то есть в стандартный вывод (standard output, stdout). Но у терминальных программ есть два потока вывода: <strong>stdout</strong> — для полезных данных и <strong>stderr</strong> (standard error) — для ошибок и диагностики. Разделение позволяет перенаправить результаты работы в файл, а ошибки по-прежнему видеть на экране.</p>
 
@@ -1068,6 +1304,39 @@ cargo test</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Обычный результат выводите println! в stdout, ошибки — eprintln! в stderr. При перенаправлении <code>&gt; output.txt</code> результат попадёт в файл, а ошибки останутся в терминале; <code>2&gt;</code> перенаправляет stderr. Ненулевой код завершения позволяет оболочке понять, что произошла ошибка.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::env;
+use std::process;
+
+use minigrep::{run, Config};
+
+fn main() {
+    let args: Vec&lt;String&gt; = env::args().collect();
+
+    let config = Config::build(&amp;args).unwrap_or_else(|err| {
+        eprintln!("Problem parsing arguments: {err}");
+        process::exit(1);
+    });
+
+    if let Err(e) = run(config) {
+        eprintln!("Application error: {e}");
+        process::exit(1);
+    }
+}</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo run -- to poem.txt &gt; output.txt</code></pre>
+            <details class="quiz">
+          <summary>Почему сообщения об ошибках печатают через <code>eprintln!</code>, а результаты поиска — через <code>println!</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>println!</code> пишет в <code>stdout</code>, <code>eprintln!</code> — в <code>stderr</code>. При перенаправлении <code>cargo run ... &gt; output.txt</code> в файл попадёт только <code>stdout</code>, то есть результаты поиска, а ошибки останутся видны на экране. Если печатать ошибки в <code>stdout</code>, они окажутся в файле с данными.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

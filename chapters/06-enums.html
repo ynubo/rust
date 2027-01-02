@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 6 <span class="dot"></span> 3-е издание <span class="dot"></span> ~26 мин</div>
+          <div class="chapter-kicker">Глава 6 <span class="dot"></span> 3-е издание <span class="dot"></span> ~7 мин кратко</div>
           <h1>Перечисления и <code>match</code></h1>
           <p class="lead">Структура объединяет значения, перечисление (enum) задаёт один из вариантов с собственными данными. <code>match</code> обрабатывает варианты исчерпывающе.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 26 мин чтения</span>
+            <span class="chip">📖 7 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -79,6 +84,10 @@
 
         <!-- ============================================================ -->
         <h2 id="perechisleniya" data-keywords="перечисления enum enum variants варианты IpAddrKind IpAddr Message Option Some None null null reference миллиард долларов match impl enum Option&lt;T&gt; generics обобщения конструктор варианта E0277">Перечисления</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Перечисление (enum, enumeration) позволяет сказать: «значение — одно из нескольких возможных». Пример из жизни — IP-адрес: он бывает либо версии 4, либо версии 6, но не то и другое одновременно.</p>
 
@@ -245,7 +254,40 @@ error[E0277]: cannot add `Option&lt;i8&gt;` to `i8`
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>enum</code> задаёт один из нескольких вариантов; каждый вариант может хранить собственные данные. Для enum тоже можно писать impl и методы.</p>
+            <p>Вместо null Rust использует <code>Option&lt;T&gt;</code>: Some(T) означает наличие значения, None — отсутствие. Чтобы применить значение типа T, сначала обработайте оба варианта.</p>
+            <pre data-lang="rust" data-title="пример"><code>enum Message {
+    Quit,                       // без данных
+    Move { x: i32, y: i32 },    // с именованными полями, как у структуры
+    Write(String),              // с одной строкой
+    ChangeColor(i32, i32, i32), // с тремя числами
+}</code></pre>
+            <pre data-lang="rust" data-title="определение в стандартной библиотеке"><code>enum Option&lt;T&gt; {
+    None,    // значения нет
+    Some(T), // значение есть, внутри него лежит T
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let some_number = Some(5);               // Option&lt;i32&gt;
+let some_char = Some('e');               // Option&lt;char&gt;
+
+let absent_number: Option&lt;i32&gt; = None;   // тип нужно указать явно</code></pre>
+            <details class="quiz">
+          <summary>Можно ли в одном перечислении хранить данные разных типов в разных вариантах?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Да. У каждого варианта своя «начинка»: например, <code>IpAddr::V4(u8, u8, u8, u8)</code> и <code>IpAddr::V6(String)</code>. Со структурой с одним набором полей так не получится.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="match" data-keywords="match сопоставление с образцом шаблоны patterns match arms ветви значение => исчерпывающие exhaustive E0004 catch-all _ заглушка Option Some None value_in_cents Coin UsState перечисления match">Конструкция <code>match</code></h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><code>match</code> сравнивает значение с набором шаблонов и выполняет код первого подходящего. Это как сортировочная машина для монет: монета катится по жёлобу с отверстиями разного размера и проваливается в первое, в которое помещается. Так и значение «примеряется» к шаблонам по очереди.</p>
 
@@ -432,7 +474,47 @@ fn move_player(num_spaces: u8) {}</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>match</code> сопоставляет значение с шаблонами по порядку и возвращает результат выбранной ветви. Шаблон может извлекать данные из варианта enum. Все возможные значения должны быть покрыты; <code>_</code> подходит для оставшихся случаев, не связывая значение.</p>
+            <pre data-lang="rust" data-title="пример"><code>fn plus_one(x: Option&lt;i32&gt;) -&gt; Option&lt;i32&gt; {
+    match x {
+        None =&gt; None,
+        Some(i) =&gt; Some(i + 1),
+    }
+}
+
+fn main() {
+    let five = Some(5);
+    let six = plus_one(five);   // Some(6)
+    let none = plus_one(None);  // None
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let dice_roll = 9;
+match dice_roll {
+    3 =&gt; add_fancy_hat(),
+    7 =&gt; remove_fancy_hat(),
+    other =&gt; move_player(other), // все остальные значения
+}
+
+fn add_fancy_hat() {}
+fn remove_fancy_hat() {}
+fn move_player(num_spaces: u8) {}</code></pre>
+            <details class="quiz">
+          <summary>Что не так с <code>match x { Some(i) =&gt; Some(i + 1) }</code> для <code>x: Option&lt;i32&gt;</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Шаблоны не исчерпывающие: не обработан вариант <code>None</code>. Компилятор выдаст <code>error[E0004]: non-exhaustive patterns: None not covered</code>. Нужно добавить ветвь <code>None =&gt; None</code> или <code>_ =&gt; ...</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="if-let" data-keywords="if let else let...else let else счастливый путь happy path краткая форма match Option config_max синтаксический сахар исчерпывающая проверка return None">if let и let...else</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Иногда из всех вариантов интересен только один, а остальные можно проигнорировать. Для этого есть <code>if let</code> — более короткая запись <code>match</code>.</p>
 
@@ -562,6 +644,35 @@ if let Coin::Quarter(state) = coin {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>if let</code> удобен, когда вас интересует один шаблон, а остальные случаи можно пропустить или обработать в else. <code>let ... else</code> извлекает значение в текущую область видимости, а несовпавшая ветвь обязана прервать выполнение через return, break или panic.</p>
+            <pre data-lang="rust" data-title="пример"><code>let config_max = Some(3u8);
+if let Some(max) = config_max {
+    println!("The maximum is configured to be {max}");
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>fn describe_state_quarter(coin: Coin) -&gt; Option&lt;String&gt; {
+    let Coin::Quarter(state) = coin else {
+        return None; // шаблон не совпал — обязаны выйти из функции
+    };
+
+    if state.existed_in(1900) {
+        Some(format!("{state:?} is pretty old, for America!"))
+    } else {
+        Some(format!("{state:?} is relatively new."))
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>if let Some(max) = config_max { ... }</code> отличается от аналогичного <code>match</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Поведение для <code>Some</code> такое же, но не нужно писать ветвь <code>_ =&gt; ()</code>. Зато компилятор больше не проверяет, что обработаны все возможные варианты.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

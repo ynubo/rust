@@ -672,6 +672,38 @@ figure.code pre {
 .prose tbody tr + tr td { border-top: 1px solid var(--border); }
 .prose td code { white-space: nowrap; }
 
+/* ---------- Компактное чтение ------------------------------------------- */
+
+.reading-mode {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 10px 16px; padding: 14px 16px; margin: 0 0 24px;
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-soft);
+}
+.reading-mode p { flex: 1 1 240px; margin: 0; color: var(--text-soft); font-size: .9em; }
+.reading-toggle {
+  border: 1px solid var(--accent-border); border-radius: 9px;
+  background: var(--bg-elev); color: var(--text); padding: 9px 13px;
+  cursor: pointer; font: inherit; font-size: .86em; font-weight: 650;
+}
+.reading-toggle:hover { background: var(--bg); color: var(--accent); }
+.section-reading { margin: 0 0 1.6em; }
+.section-detail {
+  margin: 0 0 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--bg-elev);
+}
+.section-detail > summary {
+  cursor: pointer; padding: 10px 14px; color: var(--text-soft);
+  font-weight: 650; font-size: .9em; line-height: 1.5;
+}
+.section-detail > summary:hover { color: var(--accent); }
+.section-detail[open] > summary { border-bottom: 1px solid var(--border); }
+.section-detail > .section-full { padding: clamp(12px, 2.7vw, 22px); min-width: 0; overflow-wrap: anywhere; }
+.section-full > :first-child { margin-top: 0; }
+.section-full > :last-child { margin-bottom: 0; }
+.section-reading:has(> .section-detail[open]) > .section-brief { display: none; }
+.section-brief > .quiz { margin: .85em 0; }
+.section-brief > :last-child { margin-bottom: 0; }
+
 /* ---------- «Проверь себя» ----------------------------------------------- */
 
 .quiz {

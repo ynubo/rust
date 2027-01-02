@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 11 <span class="dot"></span> 3-е издание <span class="dot"></span> ~32 мин</div>
+          <div class="chapter-kicker">Глава 11 <span class="dot"></span> 3-е издание <span class="dot"></span> ~6 мин кратко</div>
           <h1>Автоматические тесты</h1>
           <p class="lead">Компилятор проверяет типы и заимствования, но не знает, действительно ли <code>add_two</code> прибавляет 2. <strong>Автоматические тесты</strong> (automated tests) проверяют ожидаемое поведение: <code>#[test]</code>, <code>assert!</code>, <code>cargo test</code>, фильтрация, игнорирование и организация тестов.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 32 мин чтения</span>
+            <span class="chip">📖 6 мин краткого чтения</span>
             <span class="chip">Уровень: новичок</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -80,6 +85,10 @@
 
         <!-- ============================================================ -->
         <h2 id="kak-pisat-testy" data-keywords="тесты тестирование tests test harness test runner #[test] атрибут assert! assert_eq! assert_ne! should_panic expected Result is_ok is_err макросы сообщения об ошибке panic adder Rectangle can_hold add_two Guess left right PartialEq Debug">Как писать тесты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Тест в Rust — это обычная функция, которая проверяет, что код работает так, как вы ожидаете. Обычно тело теста делает три вещи: готовит нужные данные, вызывает проверяемый код и убеждается, что результат совпал с ожидаемым.</p>
 
@@ -538,7 +547,83 @@ fn parse_err() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Тест — функция с <code>#[test]</code>; <code>cargo test</code> её запускает. assert! проверяет условие, assert_eq!/assert_ne! сравнивают значения и при провале показывают их. <code>#[should_panic(expected = &quot;...&quot;)]</code> проверяет ожидаемую панику.</p>
+            <p>Тест может возвращать <code>Result&lt;(), E&gt;</code> и применять ?. Проверяйте не только обычный случай, но и границы, неправильный ввод и ожидаемые ошибки.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn add(left: u64, right: u64) -&gt; u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_works() {
+        let result = add(2, 2);
+        assert_eq!(result, 4);
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub struct Guess {
+    value: i32,
+}
+
+impl Guess {
+    pub fn new(value: i32) -&gt; Guess {
+        if value &lt; 1 || value &gt; 100 {
+            panic!("Guess value must be between 1 and 100, got {value}.");
+        }
+
+        Guess { value }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[should_panic]
+    fn greater_than_100() {
+        Guess::new(200);
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn add(left: u64, right: u64) -&gt; u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn it_works() -&gt; Result&lt;(), String&gt; {
+        let result = add(2, 2);
+
+        if result == 4 {
+            Ok(())
+        } else {
+            Err(String::from("two plus two does not equal four"))
+        }
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Что произойдёт, если внутри функции с <code>#[test]</code> вызвать <code>panic!()</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Тест будет помечен как <code>FAILED</code>. Каждый тест запускается в своём потоке; когда поток паникует, исполнитель тестов видит это и записывает тест в список упавших. Сообщение паники попадёт в секцию <code>failures</code> вывода <code>cargo test</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="kak-zapuskat-testy" data-keywords="cargo test запуск тестов test runner параллельный запуск потоки --test-threads=1 --nocapture --show-output фильтрация filtered out ignored --ignored --include-ignored println! вывод тестов аргументы командной строки -- separator test-output.txt">Как запускать тесты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Команда <code>cargo run</code> компилирует код и запускает полученный бинарник. Похожим образом <code>cargo test</code> компилирует код в тестовом режиме и запускает тестовый бинарник. По умолчанию этот бинарник выполняет два действия: запускает все тесты <strong>параллельно</strong> в потоках и <strong>перехватывает вывод</strong>, чтобы он не мешал читать результаты. Оба поведения можно изменить аргументами командной строки.</p>
 
@@ -784,7 +869,32 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; fini
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>cargo test имя</code> фильтрует тесты по подстроке. Аргументы после -- передаются тестовому раннеру: --test-threads=1 запускает последовательно, --nocapture выводит печать. <code>#[ignore]</code> исключает долгий тест из обычного запуска; --ignored запускает пропущенные, --include-ignored — все.</p>
+            <pre data-lang="bash" data-title="терминал"><code>$ cargo test -- --test-threads=1</code></pre>
+            <pre data-lang="bash" data-title="терминал"><code>$ cargo test -- --nocapture</code></pre>
+            <pre data-lang="console" data-title="терминал"><code>$ cargo test -- --ignored
+running 1 test
+test tests::expensive_test ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s</code></pre>
+            <details class="quiz">
+          <summary>Почему команду <code>cargo test --test-threads=1</code> нужно писать с <code>--</code> перед флагом?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>--test-threads=1</code> — опция тестового бинарника, а не cargo. Разделитель <code>--</code> передаёт всё, что идёт после него, самому бинарнику: правильно <code>cargo test -- --test-threads=1</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="organizaciya-testov" data-keywords="организация тестов модульные тесты unit tests интеграционные тесты integration tests cfg(test) mod tests use super tests directory common mod.rs adder приватные функции internal_adder бинарный крейт lib.rs main.rs --test">Организация тестов</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>В сообществе Rust принято делить тесты на два вида. <strong>Модульные тесты</strong> (unit tests) небольшие и проверяют один модуль в изоляции; они могут обращаться к приватным функциям и деталям реализации. <strong>Интеграционные тесты</strong> (integration tests) находятся полностью снаружи вашей библиотеки и используют её так же, как это делал бы любой другой крейт, — только через публичный API. Полезно писать оба вида: первые помогают точно локализовать поломку, вторые — убедиться, что части библиотеки работают вместе.</p>
 
@@ -994,6 +1104,46 @@ fn it_adds_two() {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Модульные тесты размещают рядом с кодом в <code>#[cfg(test)] mod tests</code>; они могут проверять приватные функции. Интеграционные тесты находятся в tests/ и используют библиотеку как внешний пользователь, проверяя публичный интерфейс.</p>
+            <p>Каждый файл в tests/ — отдельный тестовый крейт; общие функции удобно вынести в tests/common/mod.rs. <code>cargo test --test integration_test</code> запускает выбранный файл.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>pub fn add_two(a: u64) -&gt; u64 {
+    internal_adder(a, 2)
+}
+
+fn internal_adder(left: u64, right: u64) -&gt; u64 {
+    left + right
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn internal() {
+        let result = internal_adder(2, 2);
+        assert_eq!(result, 4);
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="tests/integration_test.rs"><code>use adder::add_two;
+
+#[test]
+fn it_adds_two() {
+    let result = add_two(2);
+    assert_eq!(result, 4);
+}</code></pre>
+            <details class="quiz">
+          <summary>Что произойдёт с модулем <code>tests</code> при <code>cargo build</code>, если он помечен <code>#[cfg(test)]</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Он не будет компилироваться и не попадёт в собранный артефакт. Атрибут <code>#[cfg(test)]</code> включает код только в тестовой конфигурации, то есть при <code>cargo test</code>. Это ускоряет обычную сборку и уменьшает размер бинарника.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

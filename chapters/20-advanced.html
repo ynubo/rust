@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 20 <span class="dot"></span> 3-е издание <span class="dot"></span> ~58 мин</div>
+          <div class="chapter-kicker">Глава 20 <span class="dot"></span> 3-е издание <span class="dot"></span> ~11 мин кратко</div>
           <h1>Продвинутые возможности</h1>
           <p class="lead"><strong>unsafe Rust</strong> и FFI, <strong>продвинутые трейты</strong> и ассоциированные типы, <strong>продвинутые типы</strong> (newtype, <code>!</code>, <code>?Sized</code>), <strong>указатели на функции</strong>, возврат замыканий и <strong>макросы</strong> — декларативные и процедурные.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 58 мин чтения</span>
+            <span class="chip">📖 11 мин краткого чтения</span>
             <span class="chip">Уровень: продвинутый</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -81,6 +86,10 @@
 
         <!-- ============================================================ -->
         <h2 id="unsafe-rust" data-keywords="unsafe rust небезопасный код сырые указатели raw pointers *const T *mut T &amp;raw const &amp;raw mut unsafe fn unsafe block E0133 FFI extern &quot;C&quot; ABI static mut статические переменные static_mut_refs unsafe trait Send Sync union объединение Miri undefined behavior неопределённое поведение superpowers суперсилы split_at_mut from_raw_parts_mut SAFETY">Unsafe Rust</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>До сих пор все программы в книге проверялись компилятором на безопасность памяти. Но внутри Rust живёт второй язык — <strong>Unsafe Rust</strong> (небезопасный Rust): он выглядит так же, как обычный, но даёт программисту несколько дополнительных возможностей, которые компилятор не умеет проверить самостоятельно.</p>
 
@@ -443,7 +452,67 @@ cargo +nightly miri test</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>unsafe разрешает операции, безопасность которых компилятор не может доказать: разыменование сырых указателей, вызов unsafe функций, доступ к изменяемым static, реализацию unsafe трейтов и чтение полей union. Остальные проверки Rust продолжают работать.</p>
+            <p>Вы обязаны соблюдать требования API к выравниванию, действительности указателей, владению и времени жизни; нарушение приводит к неопределённому поведению. Минимизируйте unsafe, документируйте инварианты и предоставляйте безопасный интерфейс. Для проверки некоторых нарушений помогает Miri.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut num = 5;
+
+    // Сырые указатели можно создавать в безопасном коде
+    let r1 = &amp;raw const num;
+    let r2 = &amp;raw mut num;
+
+    unsafe {
+        println!("r1 is: {}", *r1);
+        println!("r2 is: {}", *r2);
+    }
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>use std::slice;
+
+fn split_at_mut(values: &amp;mut [i32], mid: usize) -&gt; (&amp;mut [i32], &amp;mut [i32]) {
+    let len = values.len();
+    let ptr = values.as_mut_ptr();
+
+    assert!(mid &lt;= len);
+
+    unsafe {
+        (
+            slice::from_raw_parts_mut(ptr, mid),
+            slice::from_raw_parts_mut(ptr.add(mid), len - mid),
+        )
+    }
+}
+
+fn main() {
+    let mut vector = vec![1, 2, 3, 4, 5, 6];
+    let (left, right) = split_at_mut(&amp;mut vector, 3);
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>unsafe extern "C" {
+    fn abs(input: i32) -&gt; i32;
+}
+
+fn main() {
+    unsafe {
+        println!("Absolute value of -3 according to C: {}", abs(-3));
+    }
+}</code></pre>
+            <details class="quiz">
+          <summary>Что именно отключает ключевое слово <code>unsafe</code> и что продолжает проверяться?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Оно не отключает ничего из обычных проверок: borrow checker, типы, времена жизни и правила владения продолжают работать. <code>unsafe</code> лишь разрешает пять операций, которые компилятор не может проверить сам: разыменование сырого указателя, вызов <code>unsafe</code>-функции или метода, доступ к <code>static mut</code>, реализацию <code>unsafe</code>-трейта и доступ к полям <code>union</code>. За корректность этих операций отвечает программист.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="prodvinutye-trejty" data-keywords="продвинутые трейты associated types ассоциированные типы Iterator Item параметры по умолчанию default type parameters Add Rhs=Self перегрузка операторов operator overloading Output fully qualified syntax полностью квалифицированный синтаксис E0790 Pilot Wizard fly baby_name supertraits супертрейты Display OutlinePrint orphan rule newtype Wrapper Vec&lt;String&gt;">Продвинутые трейты</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Трейты мы впервые встретили в главе 10: они описывают общее поведение, которое типы могут реализовать. Теперь разберём детали, которые нужны при проектировании библиотек: ассоциированные типы, параметры по умолчанию, полностью квалифицированный синтаксис, супертрейты и newtype для обхода ограничений.</p>
 
@@ -736,7 +805,44 @@ w = [hello, world]</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Ассоциированные типы задают конкретный тип в реализации трейта (Iterator::Item). Generic-параметры, напротив, позволяют реализовать трейт несколько раз с разными типами. <code>Add&lt;Rhs=Self&gt;</code> задаёт параметр по умолчанию и даёт перегружать + для своих типов.</p>
+            <p>При неоднозначном имени метода используйте <code>&lt;Type as Trait&gt;::method</code>. Супертрейт Trait: Other требует реализации Other; newtype-обёртка помогает реализовать нужный трейт для внешнего типа, соблюдая правило принадлежности.</p>
+            <pre data-lang="rust" data-title="определение трейта Iterator из стандартной библиотеки"><code>pub trait Iterator {
+    type Item;
+
+    fn next(&amp;mut self) -&gt; Option&lt;Self::Item&gt;;
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>use std::ops::Add;
+
+struct Millimeters(u32);
+struct Meters(u32);
+
+impl Add&lt;Meters&gt; for Millimeters {
+    type Output = Millimeters;
+
+    fn add(self, other: Meters) -&gt; Millimeters {
+        Millimeters(self.0 + (other.0 * 1000))
+    }
+}</code></pre>
+            <pre data-lang="text" data-title="общая форма"><code>&lt;Type as Trait&gt;::function(receiver_if_method, next_arg, ...);</code></pre>
+            <details class="quiz">
+          <summary>Почему в трейте <code>Iterator</code> используется <code>type Item</code>, а не параметр <code>Iterator&lt;T&gt;</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>С параметром <code>T</code> один тип мог бы реализовать <code>Iterator</code> много раз для разных <code>T</code>, и при каждом вызове <code>next</code> пришлось бы указывать, какая реализация нужна. Ассоциированный тип допускает только одну реализацию трейта для типа: <code>type Item = u32;</code> задаётся один раз, и аннотации не требуются. При этом каждый тип-итератор всё равно выбирает свой конкретный <code>Item</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="prodvinutye-tipy" data-keywords="продвинутые типы type safety типобезопасность newtype new type псевдонимы типов type alias type Kilometers type Thunk Thunk std::io::Result never type ! empty type diverging functions panic! continue loop динамически sized types DST unsized str fat pointer &amp;str Sized ?Sized Box&lt;str&gt; dyn Trait E0277">Продвинутые типы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Система типов Rust умеет больше, чем кажется по базовым главам. Здесь речь пойдёт о четырёх вещах: newtype для типобезопасности, псевдонимах типов, never type <code>!</code> и динамически sized типах с трейтом <code>Sized</code>. Они нечасто пишутся вручную, но постоянно встречаются в сигнатурах и сообщениях об ошибках.</p>
 
@@ -1008,7 +1114,45 @@ fn generic_sized&lt;T: Sized&gt;(t: T) {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Newtype — отдельный тип-обёртка, который предотвращает смешивание значений (например метров и миллиметров); <code>type Alias = T</code> лишь второе имя того же типа. Never-тип ! обозначает отсутствие возвращаемого значения (panic, бесконечный loop).</p>
+            <p>Динамически размерные типы str и dyn Trait используют за указателями или ссылками, несущими необходимые метаданные. Generics по умолчанию имеют Sized; <code>T: ?Sized</code> снимает это требование, поэтому такие значения обычно принимают по ссылке.</p>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>struct Millimeters(u32);
+struct Meters(u32);
+
+fn distance_in_meters(m: Meters) {
+    // ...
+}
+
+fn main() {
+    let d = Millimeters(500);
+    // distance_in_meters(d); // ошибка: ожидается Meters, найдено Millimeters
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn bar() -&gt; ! {
+    panic!();
+}
+
+fn main() {}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs"><code>fn generic&lt;T: ?Sized&gt;(t: &amp;T) {
+    // ...
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем newtype отличается от псевдонима типа и что выбрать для единиц измерения?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Newtype (<code>struct Meters(u32);</code>) создаёт новый тип: <code>Meters</code> и <code>u32</code> несовместимы, поэтому перепутать метры с миллиметрами не даст компилятор. Псевдоним (<code>type Kilometers = i32;</code>) — лишь второе имя для того же типа, так что <code>Kilometers</code> и <code>i32</code> взаимозаменяемы и типобезопасности не дают. Для единиц измерения и защиты от путаницы нужен newtype, а псевдоним — для сокращения длинных типов.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="funkcii-i-zamykaniya" data-keywords="функции и замыкания указатели на функции function pointers fn fn(i32) -&gt; i32 Fn FnMut FnOnce трейты замыканий замыкания closures возврат замыканий impl Fn opaque type непрозрачный тип Box&lt;dyn Fn(i32) -&gt; i32&gt; E0308 ToString::to_string map Status::Value захват окружения move C FFI">Функции и замыкания</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Замыкания и функции мы уже передавали в другие функции, но есть ещё две полезные техники: передавать саму функцию как <strong>указатель на функцию</strong> и возвращать замыкание из функции. Обе нужны, когда функции становятся значениями — в обработчиках, стратегиях, плагинах и API.</p>
 
@@ -1200,7 +1344,62 @@ fn returns_initialized_closure(init: i32) -&gt; Box&lt;dyn Fn(i32) -&gt; i32&gt;
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>fn(i32) -&gt; i32</code> — указатель на функцию; его можно передавать как аргумент, а обобщённый Fn bound принимает также замыкания. Для возврата одного конкретного типа замыкания подходит impl Fn.</p>
+            <p>Разные замыкания имеют разные анонимные типы, даже при одинаковой сигнатуре. Для коллекции таких объектов используйте Box&lt;dyn Fn(...) -&gt; ...&gt; с нужным временем жизни.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn add_one(x: i32) -&gt; i32 {
+    x + 1
+}
+
+fn do_twice(f: fn(i32) -&gt; i32, arg: i32) -&gt; i32 {
+    f(arg) + f(arg)
+}
+
+fn main() {
+    let answer = do_twice(add_one, 5);
+
+    println!("The answer is: {answer}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn returns_closure() -&gt; impl Fn(i32) -&gt; i32 {
+    |x| x + 1
+}
+
+fn main() {
+    let f = returns_closure();
+    println!("{}", f(5));
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let handlers = vec![returns_closure(), returns_initialized_closure(123)];
+    for handler in handlers {
+        let output = handler(5);
+        println!("{output}");
+    }
+}
+
+fn returns_closure() -&gt; Box&lt;dyn Fn(i32) -&gt; i32&gt; {
+    Box::new(|x| x + 1)
+}
+
+fn returns_initialized_closure(init: i32) -&gt; Box&lt;dyn Fn(i32) -&gt; i32&gt; {
+    Box::new(move |x| x + init)
+}</code></pre>
+            <details class="quiz">
+          <summary>Чем <code>fn(i32) -&gt; i32</code> отличается от <code>Fn(i32) -&gt; i32</code> и почему в сигнатурах чаще пишут <code>F: Fn(...)</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>fn(i32) -&gt; i32</code> — это конкретный тип указателя на функцию: он принимает функции и незахватывающие замыкания, но не замыкания с окружением. <code>Fn(i32) -&gt; i32</code> — трейт, который реализуют и функции, и замыкания с захватом. Обобщение <code>F: Fn(i32) -&gt; i32</code> поэтому гибче: принимает и то и другое, а компилятор мономорфизирует вызов. Чистый <code>fn</code> оставляют, когда нужен именно указатель — например, для передачи в C.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="makrosy" data-keywords="макросы macros метапрограммирование metaprogramming macro_rules! декларативные макросы declarative macros vec! macro_export фрагменты fragment specifiers expr ident ty pat stmt block item path literal tt vis lifetime повторения repetition гигиена hygiene процедурные макросы procedural macros proc-macro derive attribute function-like TokenStream syn quote hello_macro HelloMacro stringify! no_mangle sql! route">Макросы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p><code>println!</code> и <code>vec!</code> — <strong>макросы</strong> (macro), порождающие код из кода: <strong>метапрограммирование</strong> (metaprogramming). Rust поддерживает декларативные <code>macro_rules!</code> и три типа процедурных макросов.</p>
 
@@ -1459,6 +1658,39 @@ pub fn sql(input: TokenStream) -&gt; TokenStream {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p><code>macro_rules!</code> описывает правила сопоставления токенов и генерирует код; может принимать переменное число аргументов. Макросы раскрываются на этапе компиляции, а не вызываются как обычные функции.</p>
+            <p>Процедурные макросы — отдельный proc-macro крейт, преобразующий TokenStream. Есть три формы: derive, атрибутные и функциональные. Конкретный пример derive и структура двух крейтов доступны в подробной части.</p>
+            <pre data-lang="rust" data-title="src/lib.rs — упрощённое определение vec!"><code>#[macro_export]
+macro_rules! vec {
+    ( $( $x:expr ),* ) =&gt; {
+        {
+            let mut temp_vec = Vec::new();
+            $(
+                temp_vec.push($x);
+            )*
+            temp_vec
+        }
+    };
+}</code></pre>
+            <pre data-lang="rust" data-title="src/lib.rs — общий вид"><code>use proc_macro::TokenStream;
+
+#[some_attribute]
+pub fn some_name(input: TokenStream) -&gt; TokenStream {
+    // ...
+}</code></pre>
+            <details class="quiz">
+          <summary>Назовите два принципиальных отличия макроса от функции.</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Во-первых, макрос раскрывается на этапе компиляции и может порождать код, которого не было в исходнике: реализовать трейт, создать тип, сгенерировать несколько функций. Во-вторых, макрос принимает переменное число аргументов, тогда как сигнатура функции фиксирована. Дополнительно: макрос должен быть определён или импортирован до вызова, а его определение сложнее читать и сопровождать.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>

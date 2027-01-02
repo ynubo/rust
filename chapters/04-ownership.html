@@ -55,15 +55,20 @@
 
       <article class="prose">
         <header class="chapter-head">
-          <div class="chapter-kicker">Глава 4 <span class="dot"></span> 3-е издание <span class="dot"></span> ~26 мин</div>
+          <div class="chapter-kicker">Глава 4 <span class="dot"></span> 3-е издание <span class="dot"></span> ~6 мин кратко</div>
           <h1>Владение (ownership)</h1>
           <p class="lead">Владение задаёт правила управления памятью без сборщика мусора и ручного освобождения. Компилятор проверяет эти правила.</p>
           <div class="chapter-meta">
-            <span class="chip">📖 26 мин чтения</span>
+            <span class="chip">📖 6 мин краткого чтения</span>
             <span class="chip">Уровень: важно!</span>
             <button class="read-btn" id="mark-read" type="button" aria-pressed="false">Отметить прочитанной</button>
           </div>
         </header>
+
+        <div class="reading-mode">
+          <p>Краткая версия: основное с примерами. В каждом разделе можно раскрыть полный разбор.</p>
+          <button type="button" class="reading-toggle" id="toggle-details" hidden>Развернуть всю главу</button>
+        </div>
 
         <div class="callout summary">
           <p class="callout-title"><span class="ico" aria-hidden="true">📌</span> Коротко</p>
@@ -79,6 +84,10 @@
 
         <!-- ============================================================ -->
         <h2 id="chto-takoe-vladenie" data-keywords="владение ownership память memory стек heap куча stack move перемещение clone Copy drop scope область видимости String String::from RAII освобождение памяти владелец правила владения double free E0382">Что такое владение</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Любая программа во время работы использует память компьютера, и язык должен как-то ею управлять. Подходов три:</p>
 
@@ -439,7 +448,70 @@ fn calculate_length(s: String) -&gt; (String, usize) {
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Стек хранит данные известного размера, куча — выделяемые динамически. У каждого значения один владелец, при выходе владельца из области видимости Rust освобождает ресурс.</p>
+            <p>Присваивание String переносит владение: прежнее имя становится недоступным. <code>clone()</code> создаёт самостоятельную копию данных, а типы с Copy (например i32, bool) копируются неявно. Передача аргумента функции и возврат значения подчиняются тем же правилам.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    {
+        let s = String::from("hello"); // s действительна с этого момента
+
+        // работаем с s
+    } // здесь s выходит из области видимости, drop освобождает память
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let s1 = String::from("hello");
+    let s2 = s1;
+
+    println!("{s1}, world!"); // ошибка: s1 уже недействительна
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let s1 = String::from("hello");
+    let s2 = s1.clone(); // копируются и указатель, и данные в куче
+
+    println!("s1 = {s1}, s2 = {s2}");
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let x = 5;
+    let y = x;
+
+    println!("x = {x}, y = {y}"); // x = 5, y = 5
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let s = String::from("hello");  // s входит в область видимости
+
+    takes_ownership(s);             // владение s перемещается в функцию...
+
+    let x = 5;                      // x входит в область видимости
+
+    makes_copy(x);                  // i32 реализует Copy, поэтому x копируется,
+                                    // и его можно использовать дальше
+} // здесь x выходит из области видимости, затем s — но s уже перемещена,
+  // так что для неё ничего не происходит
+
+fn takes_ownership(some_string: String) { // some_string входит в область видимости
+    println!("{some_string}");
+} // some_string выходит из области видимости, вызывается drop, память освобождается
+
+fn makes_copy(some_integer: i32) { // some_integer входит в область видимости
+    println!("{some_integer}");
+} // some_integer выходит из области видимости — ничего особенного не происходит</code></pre>
+            <details class="quiz">
+          <summary>Что напечатает код и почему он вообще компилируется? <code>let x = 5; let y = x; println!("{x} {y}");</code></summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p><code>5 5</code>. <code>i32</code> реализует трейт <code>Copy</code>: значение копируется, а не перемещается, поэтому <code>x</code> остаётся действительной.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="ssylki" data-keywords="ссылки references заимствование borrowing &amp;mut изменяемая ссылка изменяемые ссылки висячие ссылки dangling E0596 E0499 E0502 E0106 data race гонка данных lifetimes время жизни разыменование dereference заимствовать">Ссылки и заимствование</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Вернёмся к <code>calculate_length</code>. Вместо того чтобы передавать <code>String</code> в функцию и получать обратно, передадим <strong>ссылку</strong> на неё:</p>
 
@@ -679,7 +751,46 @@ help: instead, you are more likely to want to return an owned value
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Ссылка <code>&amp;T</code> позволяет читать значение без передачи владения; <code>&amp;mut T</code> — изменять. Доступны либо несколько общих ссылок, либо одна изменяемая, пока соответствующие заимствования используются. Это предотвращает гонки данных и недействительные ссылки.</p>
+            <p>Нельзя вернуть ссылку на локальное значение, которое уничтожается при выходе из функции. Верните само значение либо ссылку на данные, живущие достаточно долго.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let s1 = String::from("hello");
+
+    let len = calculate_length(&amp;s1);
+
+    println!("The length of '{s1}' is {len}.");
+}
+
+fn calculate_length(s: &amp;String) -&gt; usize {
+    s.len()
+}</code></pre>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn main() {
+    let mut s = String::from("hello"); // 1. переменная должна быть mut
+
+    change(&amp;mut s);                    // 2. передаём изменяемую ссылку
+}
+
+fn change(some_string: &amp;mut String) { // 3. функция принимает &amp;mut String
+    some_string.push_str(", world");
+}</code></pre>
+            <details class="quiz">
+          <summary>Почему <code>let r1 = &amp;mut s; let r2 = &amp;mut s;</code> не компилируется, а два <code>&amp;s</code> — компилируются?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Изменяемая ссылка требует эксклюзивного доступа: пока она жива, никто другой не может ни читать, ни менять значение — так Rust исключает гонки данных. Неизменяемые ссылки только читают и друг другу не мешают, поэтому их может быть сколько угодно.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <h2 id="srezy" data-keywords="срезы slices slice &amp;str строковый срез диапазон range as_bytes iter enumerate first_word clear UTF-8 границы массива &amp;[i32] параметры &amp;str">Срезы</h2>
+        <div class="section-reading">
+          <details class="section-detail">
+            <summary>Подробный разбор, все примеры и вопросы</summary>
+            <div class="section-full">
 
         <p>Срезы (slices) позволяют сослаться на непрерывную часть коллекции: строки, массива, вектора. Срез — разновидность ссылки, поэтому он не владеет данными.</p>
 
@@ -882,6 +993,56 @@ assert_eq!(slice, &amp;[2, 3]);</code></pre>
         </details>
 
         <!-- ============================================================ -->
+        </div>
+          </details>
+          <div class="section-brief">
+            <p>Срез — заимствование части последовательности, например <code>&amp;s[0..5]</code> или <code>&amp;a[1..3]</code>; он хранит указатель и длину. <code>&amp;str</code> — строковый срез UTF-8, его границы должны попадать на границы символов, а не произвольные байты.</p>
+            <p>Функция, принимающая <code>&amp;str</code>, работает и со строковыми литералами, и с заимствованным String. Срез привязан к исходным данным: Rust не позволит изменить их конфликтующим способом, пока срез используется.</p>
+            <pre data-lang="rust" data-title="src/main.rs"><code>fn first_word(s: &amp;str) -&gt; &amp;str {
+    let bytes = s.as_bytes();
+
+    for (i, &amp;item) in bytes.iter().enumerate() {
+        if item == b' ' {
+            return &amp;s[0..i];
+        }
+    }
+
+    &amp;s[..]
+}
+
+fn main() {
+    let my_string = String::from("hello world");
+
+    // работает со срезами String — и частичными, и целой строкой
+    let word = first_word(&amp;my_string[0..6]);
+    let word = first_word(&amp;my_string[..]);
+    // работает и со ссылкой на String — она эквивалентна срезу всей строки
+    let word = first_word(&amp;my_string);
+
+    let my_string_literal = "hello world";
+
+    // работает со срезами строковых литералов
+    let word = first_word(&amp;my_string_literal[0..6]);
+    let word = first_word(&amp;my_string_literal[..]);
+
+    // литерал — уже &amp;str, синтаксис среза не нужен
+    let word = first_word(my_string_literal);
+}</code></pre>
+            <pre data-lang="rust" data-title="пример"><code>let a = [1, 2, 3, 4, 5];
+
+let slice = &amp;a[1..3]; // тип &amp;[i32]
+
+assert_eq!(slice, &amp;[2, 3]);</code></pre>
+            <details class="quiz">
+          <summary>Что вернёт <code>first_word(&amp;s)</code>, если <code>s = "rust"</code>?</summary>
+          <div class="quiz-body">
+            <p class="answer-label">Ответ</p>
+            <p>Срез <code>"rust"</code> типа <code>&amp;str</code> — всю строку целиком: пробела в ней нет, срабатывает <code>&amp;s[..]</code>.</p>
+          </div>
+        </details>
+          </div>
+        </div>
+
         <div class="keypoints">
           <h2>Что запомнить</h2>
           <ul>
